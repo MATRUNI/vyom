@@ -55,10 +55,22 @@ char* platform_path_get_special(const char *name);
 char* platform_fs_get_drives(void);
 
 // 7. Native Notifications & System Tray
+#define TRAY_MAX_SUBITEMS 16
+
 typedef struct {
     char id[64];
     char label[128];
     bool separator;
+    bool disabled;
+} tray_subitem_t;
+
+typedef struct {
+    char id[64];
+    char label[128];
+    bool separator;
+    bool disabled;
+    tray_subitem_t children[TRAY_MAX_SUBITEMS];
+    int child_count;
 } tray_menu_item_t;
 
 void platform_notification_send(const char *title, const char *body, const char *icon);

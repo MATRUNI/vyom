@@ -53,7 +53,7 @@ SRCS := $(COMMON_SRCS) $(PLATFORM_SRCS)
 OBJS := $(patsubst $(SRC_DIR)/%.c, $(BUILD_DIR)/%.o, $(filter %.c, $(SRCS))) \
         $(patsubst $(SRC_DIR)/%.m, $(BUILD_DIR)/%.o, $(filter %.m, $(SRCS)))
 
-.PHONY: all run debug release clean test
+.PHONY: all run dev debug release clean test
 
 all: $(TARGET)
 
@@ -90,6 +90,20 @@ $(BUILD_DIR):
 run: $(TARGET)
 	@echo   [RUN]   $(TARGET)
 	@$(RUN_TARGET)
+
+# Live dev mode: starts Vite dev server, launches app with -DVYOM_DEV, cleans up on exit
+dev: CFLAGS := $(DEBUG_CFLAGS) -DVYOM_DEV
+dev:
+	@$(call RM,$(BUILD_DIR)/main.o)
+	@$(MAKE) --no-print-directory CFLAGS="$(CFLAGS)" $(TARGET)
+	@echo   [DEV]   Starting Vite dev server on http://localhost:5173 ...
+	@./frontend/node_modules/.bin/vite frontend --port 5173 --strictPort & \
+	VITE_PID=$$!; \
+	cleanup() { pkill -P $$VITE_PID 2>/dev/null || true; kill $$VITE_PID 2>/dev/null || true; wait $$VITE_PID 2>/dev/null || true; }; \
+	trap cleanup EXIT INT TERM; \
+	node -e 'const http=require("http");(function poll(){http.get("http://localhost:5173",r=>{process.exit(0)}).on("error",()=>setTimeout(poll,150))})()'; \
+	echo "  [DEV]   Launching $(TARGET)..."; \
+	$(RUN_TARGET) || true
 
 # Debug build with symbols (-g) and no optimizations (-O0)
 debug: CFLAGS := $(DEBUG_CFLAGS)

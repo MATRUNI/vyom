@@ -183,7 +183,18 @@ static HRESULT STDMETHODCALLTYPE OnControllerCreated(ICoreWebView2CreateCoreWebV
 
     EventRegistrationToken nav_token;
     g_webview->lpVtbl->add_NavigationStarting(g_webview, &NavStartingHandler, &nav_token);
-    g_webview->lpVtbl->Navigate(g_webview, L"https://app.localhost/index.html");
+    wchar_t target_url[2048] = L"https://app.localhost/index.html";
+    if (g_config && g_config->webview && g_config->webview->url) {
+        const char *u = g_config->webview->url;
+        if (strncmp(u, "app://localhost/", 16) == 0) {
+            char buf[2048];
+            snprintf(buf, sizeof(buf), "https://app.localhost/%s", u + 16);
+            MultiByteToWideChar(CP_UTF8, 0, buf, -1, target_url, 2048);
+        } else {
+            MultiByteToWideChar(CP_UTF8, 0, u, -1, target_url, 2048);
+        }
+    }
+    g_webview->lpVtbl->Navigate(g_webview, target_url);
 
     return S_OK;
 }

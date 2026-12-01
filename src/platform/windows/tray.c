@@ -104,30 +104,67 @@ bool win32_tray_handle_message(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
                 if (g_tray_items[i].separator)
                 {
                     AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+                    continue;
+                }
+                wchar_t label_w[128] = {0};
+                MultiByteToWideChar(CP_UTF8, 0, g_tray_items[i].label, -1, label_w, 127);
+                UINT flags = g_tray_items[i].disabled ? MF_GRAYED : 0;
+
+                if (g_tray_items[i].child_count > 0)
+                {
+                    HMENU hSub = CreatePopupMenu();
+                    for (int j = 0; j < g_tray_items[i].child_count; j++)
+                    {
+                        const tray_subitem_t *c = &g_tray_items[i].children[j];
+                        if (c->separator)
+                        {
+                            AppendMenuW(hSub, MF_SEPARATOR, 0, NULL);
+                        }
+                        else
+                        {
+                            wchar_t clabel_w[128] = {0};
+                            MultiByteToWideChar(CP_UTF8, 0, c->label, -1, clabel_w, 127);
+                            UINT cflags = MF_STRING | (c->disabled ? MF_GRAYED : 0);
+                            AppendMenuW(hSub, cflags, TRAY_CMD_BASE + (i + 1) * 100 + (j + 1), clabel_w);
+                        }
+                    }
+                    AppendMenuW(hMenu, MF_POPUP | flags, (UINT_PTR)hSub, label_w);
                 }
                 else
                 {
-                    wchar_t label_w[128] = {0};
-                    MultiByteToWideChar(CP_UTF8, 0, g_tray_items[i].label, -1, label_w, 127);
-                    AppendMenuW(hMenu, MF_STRING, TRAY_CMD_BASE + i, label_w);
+                    AppendMenuW(hMenu, MF_STRING | flags, TRAY_CMD_BASE + (i + 1) * 100, label_w);
                 }
             }
             POINT pt;
             GetCursorPos(&pt);
             SetForegroundWindow(hwnd);
             TrackPopupMenu(hMenu, TPM_BOTTOMALIGN | TPM_LEFTALIGN, pt.x, pt.y, 0, hwnd, NULL);
-            DestroyMenu(hMenu);
+            DestroyMenu(hMenu); // automatically destroys child MF_POPUP submenus too
         }
         return true;
     }
 
-    if (uMsg == WM_COMMAND && LOWORD(wParam) >= TRAY_CMD_BASE && LOWORD(wParam) < TRAY_CMD_BASE + g_tray_item_count)
+    if (uMsg == WM_COMMAND && LOWORD(wParam) >= TRAY_CMD_BASE + 100)
     {
-        int idx = LOWORD(wParam) - TRAY_CMD_BASE;
-        char payload[128];
-        snprintf(payload, sizeof(payload), "{\"id\":\"%s\"}", g_tray_items[idx].id);
-        platform_app_emit("tray:menu_click", payload);
-        return true;
+        int code = LOWORD(wParam) - TRAY_CMD_BASE;
+        int top = (code / 100) - 1;
+        int sub = (code % 100) - 1;
+        const char *clicked_id = NULL;
+
+        if (top >= 0 && top < g_tray_item_count)
+        {
+            if (sub == -1)
+                clicked_id = g_tray_items[top].id;
+            else if (sub >= 0 && sub < g_tray_items[top].child_count)
+                clicked_id = g_tray_items[top].children[sub].id;
+        }
+        if (clicked_id && *clicked_id)
+        {
+            char payload[128];
+            snprintf(payload, sizeof(payload), "{\"id\":\"%s\"}", clicked_id);
+            platform_app_emit("tray:menu_click", payload);
+            return true;
+        }
     }
 
     return false;

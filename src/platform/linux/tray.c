@@ -86,9 +86,7 @@ static const char MENU_XML[] =
     "  </interface>"
     "</node>";
 
-static void sni_method_call(GDBusConnection *conn, const gchar *sender, const gchar *path,
-                            const gchar *iface, const gchar *method, GVariant *params,
-                            GDBusMethodInvocation *inv, gpointer user_data)
+static void sni_method_call(GDBusConnection *conn, const gchar *sender, const gchar *path,const gchar *iface, const gchar *method, GVariant *params,GDBusMethodInvocation *inv, gpointer user_data)
 {
     (void)conn; (void)sender; (void)path; (void)iface; (void)params; (void)user_data;
     if (strcmp(method, "Activate") == 0)
@@ -99,8 +97,7 @@ static void sni_method_call(GDBusConnection *conn, const gchar *sender, const gc
     g_dbus_method_invocation_return_value(inv, NULL);
 }
 
-static GVariant* sni_get_prop(GDBusConnection *conn, const gchar *sender, const gchar *path,
-                              const gchar *iface, const gchar *prop, GError **error, gpointer user_data)
+static GVariant* sni_get_prop(GDBusConnection *conn, const gchar *sender, const gchar *path,const gchar *iface, const gchar *prop, GError **error, gpointer user_data)
 {
     (void)conn; (void)sender; (void)path; (void)iface; (void)error; (void)user_data;
     if (strcmp(prop, "Category") == 0)   return g_variant_new_string("ApplicationStatus");
@@ -119,9 +116,22 @@ static GVariant* sni_get_prop(GDBusConnection *conn, const gchar *sender, const 
     return NULL;
 }
 
-static void menu_method_call(GDBusConnection *conn, const gchar *sender, const gchar *path,
-                             const gchar *iface, const gchar *method, GVariant *params,
-                             GDBusMethodInvocation *inv, gpointer user_data)
+static void fill_menu_props(GVariantBuilder *props, const char *label,bool separator, bool disabled, bool has_children)
+{
+    g_variant_builder_init(props, G_VARIANT_TYPE("a{sv}"));
+    if (separator)
+    {
+        g_variant_builder_add(props, "{sv}", "type", g_variant_new_string("separator"));
+        return;
+    }
+    g_variant_builder_add(props, "{sv}", "label", g_variant_new_string(label));
+    g_variant_builder_add(props, "{sv}", "enabled", g_variant_new_boolean(!disabled));
+    g_variant_builder_add(props, "{sv}", "visible", g_variant_new_boolean(TRUE));
+    if (has_children)
+        g_variant_builder_add(props, "{sv}", "children-display", g_variant_new_string("submenu"));
+}
+
+static void menu_method_call(GDBusConnection *conn, const gchar *sender, const gchar *path,const gchar *iface, const gchar *method, GVariant *params,GDBusMethodInvocation *inv, gpointer user_data)
 {
     (void)conn; (void)sender; (void)path; (void)iface; (void)user_data;
     if (strcmp(method, "GetLayout") == 0)
@@ -134,20 +144,22 @@ static void menu_method_call(GDBusConnection *conn, const gchar *sender, const g
         for (int i = 0; i < g_tray_item_count; i++)
         {
             GVariantBuilder item_props, sub;
-            g_variant_builder_init(&item_props, G_VARIANT_TYPE("a{sv}"));
+            bool has_kids = !g_tray_items[i].separator && g_tray_items[i].child_count > 0;
+            fill_menu_props(&item_props, g_tray_items[i].label,
+                            g_tray_items[i].separator, g_tray_items[i].disabled, has_kids);
             g_variant_builder_init(&sub, G_VARIANT_TYPE("av"));
 
-            if (g_tray_items[i].separator)
+            for (int j = 0; has_kids && j < g_tray_items[i].child_count; j++)
             {
-                g_variant_builder_add(&item_props, "{sv}", "type", g_variant_new_string("separator"));
+                const tray_subitem_t *c = &g_tray_items[i].children[j];
+                GVariantBuilder cprops, csub;
+                fill_menu_props(&cprops, c->label, c->separator, c->disabled, false);
+                g_variant_builder_init(&csub, G_VARIANT_TYPE("av"));
+                GVariant *cnode = g_variant_new("(ia{sv}av)", (i + 1) * 100 + (j + 1), &cprops, &csub);
+                g_variant_builder_add(&sub, "v", cnode);
             }
-            else
-            {
-                g_variant_builder_add(&item_props, "{sv}", "label", g_variant_new_string(g_tray_items[i].label));
-                g_variant_builder_add(&item_props, "{sv}", "enabled", g_variant_new_boolean(TRUE));
-                g_variant_builder_add(&item_props, "{sv}", "visible", g_variant_new_boolean(TRUE));
-            }
-            GVariant *child = g_variant_new("(ia{sv}av)", i + 1, &item_props, &sub);
+
+            GVariant *child = g_variant_new("(ia{sv}av)", (i + 1) * 100, &item_props, &sub);
             g_variant_builder_add(&children, "v", child);
         }
 
@@ -160,11 +172,25 @@ static void menu_method_call(GDBusConnection *conn, const gchar *sender, const g
         gint32 id = 0;
         const gchar *ev_id = NULL;
         g_variant_get(params, "(isvu)", &id, &ev_id, NULL, NULL);
-        if (ev_id && strcmp(ev_id, "clicked") == 0 && id >= 1 && id <= g_tray_item_count)
+        if (ev_id && strcmp(ev_id, "clicked") == 0 && id >= 100)
         {
-            char payload[128];
-            snprintf(payload, sizeof(payload), "{\"id\":\"%s\"}", g_tray_items[id - 1].id);
-            platform_app_emit("tray:menu_click", payload);
+            int top = (id / 100) - 1;
+            int sub = (id % 100) - 1;
+            const char *clicked_id = NULL;
+
+            if (top >= 0 && top < g_tray_item_count)
+            {
+                if (sub == -1)
+                    clicked_id = g_tray_items[top].id;
+                else if (sub >= 0 && sub < g_tray_items[top].child_count)
+                    clicked_id = g_tray_items[top].children[sub].id;
+            }
+            if (clicked_id && *clicked_id)
+            {
+                char payload[128];
+                snprintf(payload, sizeof(payload), "{\"id\":\"%s\"}", clicked_id);
+                platform_app_emit("tray:menu_click", payload);
+            }
         }
         g_dbus_method_invocation_return_value(inv, NULL);
         return;
@@ -177,8 +203,7 @@ static void menu_method_call(GDBusConnection *conn, const gchar *sender, const g
     g_dbus_method_invocation_return_value(inv, NULL);
 }
 
-static GVariant* menu_get_prop(GDBusConnection *conn, const gchar *sender, const gchar *path,
-                               const gchar *iface, const gchar *prop, GError **error, gpointer user_data)
+static GVariant* menu_get_prop(GDBusConnection *conn, const gchar *sender, const gchar *path,const gchar *iface, const gchar *prop, GError **error, gpointer user_data)
 {
     (void)conn; (void)sender; (void)path; (void)iface; (void)error; (void)user_data;
     if (strcmp(prop, "Version") == 0) return g_variant_new_uint32(3);
@@ -194,10 +219,8 @@ void platform_tray_create(const char *tooltip, const char *icon)
     if (g_tray_bus) return;
     gchar *addr = g_dbus_address_get_for_bus_sync(G_BUS_TYPE_SESSION, NULL, NULL);
     if (!addr) return;
-    g_tray_bus = g_dbus_connection_new_for_address_sync(
-        addr,
-        G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT | G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION,
-        NULL, NULL, NULL);
+
+    g_tray_bus = g_dbus_connection_new_for_address_sync(addr,G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT | G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION,NULL, NULL, NULL);
     g_free(addr);
     if (!g_tray_bus) return;
 
@@ -207,10 +230,9 @@ void platform_tray_create(const char *tooltip, const char *icon)
     GDBusNodeInfo *sni_info = g_dbus_node_info_new_for_xml(SNI_XML, NULL);
     GDBusNodeInfo *menu_info = g_dbus_node_info_new_for_xml(MENU_XML, NULL);
 
-    g_sni_reg_id = g_dbus_connection_register_object(
-        g_tray_bus, "/StatusNotifierItem", sni_info->interfaces[0], &sni_vtable, NULL, NULL, NULL);
-    g_menu_reg_id = g_dbus_connection_register_object(
-        g_tray_bus, "/MenuBar", menu_info->interfaces[0], &menu_vtable, NULL, NULL, NULL);
+    g_sni_reg_id = g_dbus_connection_register_object(g_tray_bus, "/StatusNotifierItem", sni_info->interfaces[0], &sni_vtable, NULL, NULL, NULL);
+
+    g_menu_reg_id = g_dbus_connection_register_object(g_tray_bus, "/MenuBar", menu_info->interfaces[0], &menu_vtable, NULL, NULL, NULL);
 
     g_dbus_node_info_unref(sni_info);
     g_dbus_node_info_unref(menu_info);

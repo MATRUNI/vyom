@@ -61,14 +61,50 @@ void platform_tray_set_tooltip(const char *tooltip)
     });
 }
 
+static NSMenuItem* make_ns_menu_item(NSDictionary *entry, id target)
+{
+    if ([entry[@"separator"] boolValue])
+        return [NSMenuItem separatorItem];
+
+    NSMenuItem *mi = [[NSMenuItem alloc] initWithTitle:entry[@"label"]
+                                                action:@selector(onMenuItemClick:)
+                                         keyEquivalent:@""];
+    mi.target = target;
+    mi.representedObject = entry[@"id"];
+    mi.enabled = ![entry[@"disabled"] boolValue];
+
+    NSArray *children = entry[@"children"];
+    if (children.count > 0) {
+        NSMenu *sub = [[NSMenu alloc] init];
+        sub.autoenablesItems = NO;
+        for (NSDictionary *child in children) {
+            [sub addItem:make_ns_menu_item(child, target)];
+        }
+        mi.submenu = sub;
+    }
+    return mi;
+}
+
 void platform_tray_set_menu(const tray_menu_item_t *items, int count)
 {
     NSMutableArray *copied = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
     for (int i = 0; i < count; i++) {
+        NSMutableArray *kids = [NSMutableArray arrayWithCapacity:(NSUInteger)items[i].child_count];
+        for (int j = 0; j < items[i].child_count; j++) {
+            const tray_subitem_t *c = &items[i].children[j];
+            [kids addObject:@{
+                @"id": [NSString stringWithUTF8String:c->id],
+                @"label": [NSString stringWithUTF8String:c->label],
+                @"separator": @(c->separator),
+                @"disabled": @(c->disabled)
+            }];
+        }
         [copied addObject:@{
             @"id": [NSString stringWithUTF8String:items[i].id],
             @"label": [NSString stringWithUTF8String:items[i].label],
-            @"separator": @(items[i].separator)
+            @"separator": @(items[i].separator),
+            @"disabled": @(items[i].disabled),
+            @"children": kids
         }];
     }
 
@@ -77,17 +113,9 @@ void platform_tray_set_menu(const tray_menu_item_t *items, int count)
         if (!g_tray_target) g_tray_target = [[VyomTrayTarget alloc] init];
 
         NSMenu *menu = [[NSMenu alloc] init];
+        menu.autoenablesItems = NO;
         for (NSDictionary *entry in copied) {
-            if ([entry[@"separator"] boolValue]) {
-                [menu addItem:[NSMenuItem separatorItem]];
-            } else {
-                NSMenuItem *mi = [[NSMenuItem alloc] initWithTitle:entry[@"label"]
-                                                            action:@selector(onMenuItemClick:)
-                                                     keyEquivalent:@""];
-                mi.target = g_tray_target;
-                mi.representedObject = entry[@"id"];
-                [menu addItem:mi];
-            }
+            [menu addItem:make_ns_menu_item(entry, g_tray_target)];
         }
         g_status_item.menu = menu;
     });

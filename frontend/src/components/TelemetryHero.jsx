@@ -273,6 +273,7 @@ export default function TelemetryHero() {
         await window.vyom?.tray?.create?.({ tooltip: "Vyom Runtime (< 75 KB)" });
         await window.vyom?.tray?.setMenu?.([
           { id: "notify", label: "Send Notification" },
+          { id: "something", label: "do things" },
           { separator: true },
           { id: "quit", label: "Quit Vyom" }
         ]);

@@ -27,7 +27,11 @@ int main(int argc, char *argv[])
     };
 
     webview_config_t web_cfg = {
-        .url = "app://localhost/index.html",
+        #ifdef VYOM_DEV
+            .url = "http://localhost:5173",
+        #else
+            .url = "app://localhost/index.html",
+        #endif
         .developer_extras = true,
         .disable_web_security = true,
         .javascript_enabled = true,
