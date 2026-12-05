@@ -6,6 +6,13 @@
 
 static HANDLE g_job = NULL;
 
+typedef struct { 
+    int pid; 
+    HANDLE hStdinWrite; 
+} spawn_stdin_t;
+
+static spawn_stdin_t g_win32_stdin_table[16];
+
 static void ensure_job_object(void)
 {
     if (g_job) return;
@@ -262,7 +269,10 @@ bool win32_process_handle_message(UINT uMsg, WPARAM wParam, LPARAM lParam)
     if (msg)
     {
         if (msg->is_exit)
+        {
+            platform_process_close_stdin(msg->pid);
             process_on_child_exit(msg->pid, msg->exit_code);
+        }
         else
         {
             platform_app_emit(msg->event_name, msg->json_payload);
@@ -273,20 +283,59 @@ bool win32_process_handle_message(UINT uMsg, WPARAM wParam, LPARAM lParam)
     return true;
 }
 
+static int find_next_empty_slot()
+{
+    int res = -1;
+    for(int i=0;i<16;i++)
+    {
+        if(g_win32_stdin_table[i].pid<=0 && g_win32_stdin_table[i].hStdinWrite==NULL)
+        {
+            res = i;
+            break;
+        }
+    }
+    return res;
+}
+
+static int find_stdin_slot(int pid)
+{
+    int slot = -1;
+    for(int i=0;i<16;i++)
+    {
+        if(g_win32_stdin_table[i].pid == pid)
+        {
+            if(g_win32_stdin_table[i].hStdinWrite == NULL)
+            {
+                break;
+            }
+            slot = i;
+            break;
+        }
+    }
+    return slot;
+}
+
 int platform_process_spawn(const char *cmd, const char *const *argv)
 {
     (void)cmd;
     ensure_job_object();
 
     SECURITY_ATTRIBUTES sa = { sizeof(SECURITY_ATTRIBUTES), NULL, TRUE };
-    HANDLE out_r = NULL, out_w = NULL, err_r = NULL, err_w = NULL;
+    HANDLE out_r = NULL, out_w = NULL, err_r = NULL, err_w = NULL, in_r = NULL, in_w = NULL;
+    if(!CreatePipe(&in_r, &in_w, &sa, 0))
+    {
+        return -1;
+    }
     if (!CreatePipe(&out_r, &out_w, &sa, 0) || !CreatePipe(&err_r, &err_w, &sa, 0))
     {
+        CloseHandle(in_r);
+        CloseHandle(in_w);
         if (out_r) CloseHandle(out_r);
         if (out_w) CloseHandle(out_w);
         return -1;
     }
     SetHandleInformation(out_r, HANDLE_FLAG_INHERIT, 0);
+    SetHandleInformation(in_w, HANDLE_FLAG_INHERIT, 0);
     SetHandleInformation(err_r, HANDLE_FLAG_INHERIT, 0);
 
     wchar_t cmdline[4096];
@@ -297,17 +346,19 @@ int platform_process_spawn(const char *cmd, const char *const *argv)
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdOutput = out_w;
     si.hStdError  = err_w;
-    si.hStdInput  = GetStdHandle(STD_INPUT_HANDLE);
+    si.hStdInput  = in_r;
 
     PROCESS_INFORMATION pi = {0};
     BOOL ok = CreateProcessW(NULL, cmdline, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
     CloseHandle(out_w);
+    CloseHandle(in_r);
     CloseHandle(err_w);
 
     if (!ok)
     {
         CloseHandle(out_r);
         CloseHandle(err_r);
+        CloseHandle(in_w);
         return -1;
     }
 
@@ -315,7 +366,13 @@ int platform_process_spawn(const char *cmd, const char *const *argv)
     CloseHandle(pi.hThread);
 
     int pid = (int)pi.dwProcessId;
-
+    int slot = find_next_empty_slot();
+    if(slot!=-1)
+    {
+        g_win32_stdin_table[slot].pid = pid;
+        g_win32_stdin_table[slot].hStdinWrite = in_w;
+    }
+    else CloseHandle(in_w);
     spawn_pipe_t *sp_out = malloc(sizeof(spawn_pipe_t));
     if (sp_out)
     {
@@ -359,4 +416,27 @@ bool platform_process_kill(int pid)
     BOOL ok = TerminateProcess(h, 1);
     CloseHandle(h);
     return ok != 0;
+}
+
+bool platform_process_write(int pid, const char *data, size_t len)
+{
+    if(pid<=0) return false;
+    int slot = find_stdin_slot(pid);
+    if(slot==-1)
+    {
+        return false;
+    }
+    DWORD written = 0;
+    bool ok = WriteFile(g_win32_stdin_table[slot].hStdinWrite, data, (DWORD)len, &written,NULL);
+    return ok && written == (DWORD)len;
+}
+
+void platform_process_close_stdin(int pid)
+{
+    if(pid<=0) return;
+    int slot = find_stdin_slot(pid);
+    if(slot==-1) return;
+    CloseHandle(g_win32_stdin_table[slot].hStdinWrite);
+    g_win32_stdin_table[slot].pid = 0;
+    g_win32_stdin_table[slot].hStdinWrite = NULL;
 }

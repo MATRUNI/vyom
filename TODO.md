@@ -181,6 +181,7 @@ This document tracks all completed milestones and outlines the comprehensive roa
 - [ ] **`json_util.c` (`json_extract` 1-Pass Scanner)**: Single-pass `json_field_t[]` descriptor extractor (eliminates repeated `strstr` scans, handles spaces before `:`, ignores keys inside string values), plus `memcpy` fast-path.
 - [ ] **Raw Binary IPC (`ArrayBuffer` / `Uint8Array`)**: Bypass UTF-8 string conversion (`jsc_value_new_typed_array` / binary response) to push file/data transfers toward 2,000+ MB/s.
 - [ ] **Shared `JSON_ESC_LUT` Helper**: Reuse the 256-byte LUT + span `memcpy` across `clipboard.c` and `linux/process.c` (`emit_pipe_chunk`).
+- [ ] **O(1) Hashed PID→Pipe Table in Platform Process Backends**: Replace the 16-slot linear scan in `platform_process_write` / `close_stdin` (`linux/process.c`, `windows/process.c`, `macos/process.m`) with open-addressed hashing (`hash_u32`) or a shared `vyom_pid_slot` helper once bidirectional streaming is complete.
 
 ---
 

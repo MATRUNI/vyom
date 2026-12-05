@@ -273,6 +273,39 @@ void handle_process_kill(const char *args, ipc_reply_t *reply)
     ipc_reply_send(reply, ok ? "{\"success\":true}" : "{\"success\":false}");
 }
 
+void handle_process_write(const char *args, ipc_reply_t *reply)
+{
+    int pid = (int)json_get_uint64(args, "pid", 0);
+    if(!is_owned_pid(pid))
+    {
+        ipc_reply_error(reply, "Process blong to OS.");
+        return;
+    }
+
+    char data_buffer[4096];
+    if(!json_get_string(args, "data", data_buffer, sizeof(data_buffer)))
+    {
+        ipc_reply_error(reply,"Missing data argument.");
+        return;
+    }
+
+    bool res = platform_process_write(pid,(const char *)data_buffer, strlen(data_buffer));
+    ipc_reply_send(reply, res ? "{\"success\":true}" : "{\"success\":false}");
+}
+
+void handle_process_close_stdin(const char *args, ipc_reply_t *reply)
+{
+    int pid = (int)json_get_uint64(args, "pid", 0);
+    if(!is_owned_pid(pid))
+    {
+        ipc_reply_error(reply, "Doesn't own the process.");
+        return;
+    }
+
+    platform_process_close_stdin(pid);
+    ipc_reply_send(reply, "{\"success\":true}");
+}
+
 void process_cleanup_all(void)
 {
     for(int i=0;i<PID_TABLE_SIZE;i++)

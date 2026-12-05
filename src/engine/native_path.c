@@ -24,7 +24,7 @@ void handle_path_get_special(const char *args, ipc_reply_t *reply)
     size_t len = strlen(path);
     char json[1024];
 
-    int p = sprintf(json, "{\"success\":true,\"path\":\"");
+    int p = snprintf(json, sizeof(json) ,"{\"success\":true,\"path\":\"");
     for (size_t i = 0; i < len; i++) 
     {
         unsigned char c = path[i];
@@ -59,13 +59,13 @@ void handle_path_get_all(const char *args, ipc_reply_t *reply)
     size_t count = sizeof(keys) / sizeof(keys[0]);
 
     char json[2048];
-    int p = sprintf(json, "{");
+    int p = snprintf(json, sizeof(json), "{");
 
     for (size_t k = 0; k < count; k++) 
     {
         char *path = platform_path_get_special(keys[k]);
         if (k > 0) json[p++] = ',';
-        p += sprintf(json + p, "\"%s\":\"", keys[k]);
+        p += snprintf(json + p, sizeof(json) - (size_t)p ,"\"%s\":\"", keys[k]);
         if (path) 
         {
             for (size_t i = 0; path[i] != '\0'; i++) 

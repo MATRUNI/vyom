@@ -71,6 +71,8 @@ void  platform_tray_create(const char *t, const char *i) { (void)t; (void)i; }
 void  platform_tray_set_tooltip(const char *t) { (void)t; }
 void  platform_tray_set_menu(const tray_menu_item_t *it, int c) { (void)it; (void)c; }
 void  platform_tray_destroy(void) {}
+bool platform_process_write(int pid, const char *data, size_t len) { return pid > 0 && data && len > 0;}
+void platform_process_close_stdin(int pid) { (void)pid; }
 
 // Process mocks (returns heap buffers just like real OS backend so ASan checks free()!)
 bool platform_process_exec(const char *cmd, const char *const *argv, int timeout_ms, process_result_t *out) {
@@ -109,7 +111,8 @@ TEST(test_registry_commands) {
         "vyom:fs:read_chunk", "vyom:fs:write_text", "vyom:fs:get_drives",
         "vyom:clipboard:write_text", "vyom:path:get_all",
         "vyom:notification:send", "vyom:tray:create",
-        "vyom:process:exec", "vyom:process:spawn", "vyom:process:kill", NULL
+        "vyom:process:exec", "vyom:process:spawn", "vyom:process:write",
+        "vyom:process:close_stdin", "vyom:process:kill", NULL
     };
     for (int i = 0; cmds[i]; i++) {
         assert(lookup_command(cmds[i]) != NULL);
@@ -162,6 +165,20 @@ TEST(test_process_exec_and_spawn_table) {
     process_on_child_exit(pids[0], 0);
     assert(strcmp(g_last_emit_event, "process:exit") == 0);
     lookup_command("vyom:process:spawn")("{\"cmd\":\"ping\"}", &r);
+    assert(!r.is_error);
+
+    // Test writing to an owned process
+    char write_args[128];
+
+    snprintf(write_args, sizeof(write_args),"{\"pid\":%d,\"data\":\"hello\"}", pids[1]);
+    lookup_command("vyom:process:write")(write_args, &r);
+    assert(!r.is_error);
+
+    // Test closing stdin of an owned process
+    char stdin_args[64];
+
+    snprintf(stdin_args, sizeof(stdin_args),"{\"pid\":%d}", pids[1]);
+    lookup_command("vyom:process:close_stdin")(stdin_args, &r);
     assert(!r.is_error);
 
     // 7. Cleanup kills all 16 remaining active children

@@ -2,6 +2,7 @@
 #define PLATFORM_H
 
 #include "app.h"
+#include <stddef.h>
 
 // 1. Starts the native OS event loop (GTK4 on Linux, Win32 on Windows, Cocoa on Mac)
 int platform_app_run(const app_config_t *config, int argc, char *argv[]);
@@ -90,6 +91,8 @@ typedef struct {
 bool platform_process_exec(const char *cmd, const char *const *argv, int timeout_ms, process_result_t *out);
 int  platform_process_spawn(const char *cmd, const char *const *argv);
 bool platform_process_kill(int pid);
+bool platform_process_write(int pid, const char *data, size_t len);
+void platform_process_close_stdin(int pid);
 void process_cleanup_all(void);
 
 #endif

@@ -5,6 +5,8 @@
 #include <string.h>
 #include <signal.h>
 
+static NSMutableDictionary<NSNumber *, NSFileHandle *> *g_stdin_pipes = nil;
+
 static NSArray<NSString *>* build_env_args(const char *const *argv)
 {
     NSMutableArray<NSString *> *arr = [NSMutableArray array];
@@ -134,8 +136,10 @@ int platform_process_spawn(const char *cmd, const char *const *argv)
     task.arguments = build_env_args(argv);
 
     NSPipe *outPipe = [NSPipe pipe];
+    NSPipe *inPipe = [NSPipe pipe];
     NSPipe *errPipe = [NSPipe pipe];
     task.standardOutput = outPipe;
+    task.standardInput = inPipe;
     task.standardError = errPipe;
 
     NSError *err = nil;
@@ -143,6 +147,8 @@ int platform_process_spawn(const char *cmd, const char *const *argv)
         return -1;
 
     int pid = (int)task.processIdentifier;
+    if (!g_stdin_pipes) g_stdin_pipes = [NSMutableDictionary dictionary];
+    g_stdin_pipes[@(pid)] = inPipe.fileHandleForWriting;
 
     outPipe.fileHandleForReading.readabilityHandler = ^(NSFileHandle *h) {
         NSData *d = [h availableData];
@@ -159,6 +165,7 @@ int platform_process_spawn(const char *cmd, const char *const *argv)
     task.terminationHandler = ^(NSTask *t) {
         int code = (int)t.terminationStatus;
         dispatch_async(dispatch_get_main_queue(), ^{
+            platform_process_close_stdin(pid);
             process_on_child_exit(pid, code);
         });
     };
@@ -170,4 +177,23 @@ bool platform_process_kill(int pid)
 {
     if (pid <= 0) return false;
     return kill((pid_t)pid, SIGTERM) == 0;
+}
+
+bool platform_process_write(int pid, const char *data, size_t len)
+{
+    if (pid <= 0 || !g_stdin_pipes || !data) return false;
+    NSFileHandle *h = g_stdin_pipes[@(pid)];
+    if (!h) return false;
+    NSData *chunk = [NSData dataWithBytes:data length:len];
+    NSError *err = nil;
+    return [h writeData:chunk error:&err] ? true : false;
+}
+
+void platform_process_close_stdin(int pid)
+{
+    if (pid <= 0 || !g_stdin_pipes) return;
+    NSFileHandle *h = g_stdin_pipes[@(pid)];
+    if (!h) return;
+    [h closeAndReturnError:nil];
+    [g_stdin_pipes removeObjectForKey:@(pid)];
 }

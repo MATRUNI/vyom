@@ -37,10 +37,11 @@ void handle_clipboard_read(const char *args, ipc_reply_t *reply)
     }
 
     size_t len = strlen(text);
-    char *json = malloc(len * 2 + 32);
+    size_t cap = len * + 32;
+    char *json = malloc(cap);
     if (json) 
     {
-        int p = sprintf(json, "{\"text\":\"");
+        int p = snprintf(json, cap ,"{\"text\":\"");
         for (size_t i = 0; i < len; i++) 
         {
             unsigned char c = text[i];

@@ -71,7 +71,7 @@ $(BUILD_DIR)/app_res.o: assets/app.rc assets/icon.ico | $(BUILD_DIR)
 
 $(TARGET): $(OBJS) $(RES_OBJ) | $(BUILD_DIR)
 	@echo   [LD]    $@
-	@$(CC) $(CFLAGS) $(OBJS) $(RES_OBJ) $(PKG_LIBS) -o $@
+	@$(CC) $(CFLAGS) $(OBJS) $(RES_OBJ) $(LDFLAGS) $(PKG_LIBS) -o $@
 
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c $(BUILD_DIR)/bridge.h | $(BUILD_DIR)
 	@$(call MKDIR,$(dir $@))
@@ -111,9 +111,11 @@ debug: clean $(TARGET)
 
 # Release build: strips all debug symbols and dead code
 ifeq ($(PLATFORM),macos)
-release: CFLAGS += -Os -Wl,-dead_strip
+release: CFLAGS += -Os
+release: LDFLAGS += -Wl,-dead_strip
 else
-release: CFLAGS += -s -Os -ffunction-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables
+release: CFLAGS += -s -Os -ffunction-sections -fno-asynchronous-unwind-tables
+release: LDFLAGS += -Wl,--gc-sections
 endif
 release: clean $(TARGET)
 

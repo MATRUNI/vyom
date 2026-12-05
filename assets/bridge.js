@@ -181,6 +181,20 @@ window.vyom = {
       const res = await window.vyom.invoke("vyom:process:kill", { pid: Number(pid) });
       return typeof res === "string" ? JSON.parse(res) : res;
     },
+    write: async (pid,data) => {
+      const res = await window.vyom.invoke("vyom:process:write",{
+        pid: Number(pid),
+        data: String(data)
+      });
+      return typeof res === "string" ? JSON.parse(res) : res;
+    },
+    closeStdin: async(pid) => {
+      const res = await window.vyom.invoke("vyom:process:close_stdin",{
+        pid: Number(pid)
+      });
+      return typeof res === "string" ? JSON.parse(res) : res;
+
+    }
   },
   
   // JavaScript -> C (Commands)

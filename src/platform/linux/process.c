@@ -15,6 +15,13 @@ typedef struct {
     char *stderr_str;
 } exec_ctx_t;
 
+typedef struct { 
+    int pid; 
+    GOutputStream *stdin_stream; 
+} spawn_stdin_t;
+
+static spawn_stdin_t g_stdin_table[16];
+
 static gboolean on_exec_timeout(gpointer user_data)
 {
     exec_ctx_t *ctx = (exec_ctx_t *)user_data;
@@ -40,9 +47,11 @@ static void on_child_setup(gpointer user_data)
     setpgid(0,0);
 }
 
-static GSubprocess* launch_child(const char *const *argv, GError **err)
+static GSubprocess* launch_child(const char *const *argv, GError **err, bool need_stdin)
 {
-    GSubprocessLauncher *launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE);
+    int flag = G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE;
+    flag |= need_stdin ? G_SUBPROCESS_FLAGS_STDIN_PIPE: 0;
+    GSubprocessLauncher *launcher = g_subprocess_launcher_new(flag);
     g_subprocess_launcher_set_child_setup(launcher, on_child_setup, NULL, NULL);
     GSubprocess *proc = g_subprocess_launcher_spawnv(launcher, argv, err);
     g_object_unref(launcher);
@@ -53,7 +62,7 @@ bool platform_process_exec(const char *cmd, const char *const *argv, int timeout
 {
     (void)cmd;
     GError *err = NULL;
-    GSubprocess *proc = launch_child(argv, &err);
+    GSubprocess *proc = launch_child(argv, &err, false);
 
     if (!proc)
     {
@@ -144,6 +153,7 @@ static void on_spawn_wait(GObject *source, GAsyncResult *res, gpointer user_data
 
     int code = g_subprocess_get_if_exited(proc) ? g_subprocess_get_exit_status(proc) : -1;
     process_on_child_exit(pid, code);
+    platform_process_close_stdin(pid);
     g_object_unref(proc);
 }
 
@@ -151,7 +161,7 @@ int platform_process_spawn(const char *cmd, const char *const *argv)
 {
     (void)cmd;
     GError *err = NULL;
-    GSubprocess *proc = launch_child(argv, &err);
+    GSubprocess *proc = launch_child(argv, &err, true);
 
     if (!proc)
     {
@@ -161,6 +171,20 @@ int platform_process_spawn(const char *cmd, const char *const *argv)
 
     const char *pid_str = g_subprocess_get_identifier(proc);
     int pid = pid_str ? atoi(pid_str) : -1;
+
+    GOutputStream *in_s = g_subprocess_get_stdin_pipe(proc);
+    if(in_s)
+    {
+        for(int i=0;i<16;i++)
+        {
+            if(g_stdin_table[i].pid<=0 && g_stdin_table[i].stdin_stream==NULL)
+            {
+                g_stdin_table[i].pid = pid;
+                g_stdin_table[i].stdin_stream = in_s;
+                break;
+            }
+        }
+    }
 
     GInputStream *out_s = g_subprocess_get_stdout_pipe(proc);
     if (out_s)
@@ -196,4 +220,54 @@ bool platform_process_kill(int pid)
 {
     if (pid <= 0) return false;
     return kill((pid_t)-pid, SIGTERM) == 0;
+}
+
+bool platform_process_write(int pid, const char *data, size_t len)
+{
+    if(pid<=0) return false;
+    int slot = -1;
+    for(int i=0;i<16;i++)
+    {
+        if(g_stdin_table[i].pid == pid)
+        {
+            if(g_stdin_table[i].stdin_stream == NULL)
+            {
+                break;
+            }
+            slot = i;
+            break;
+        }
+    }
+    if(slot==-1)
+    {
+        return false;
+    }
+    return g_output_stream_write_all(g_stdin_table[slot].stdin_stream, data, len, NULL ,NULL, NULL);
+}
+
+void platform_process_close_stdin(int pid)
+{
+    if(pid<=0) return;
+    int slot = -1;
+    for(int i=0;i<16;i++)
+    {
+        if(g_stdin_table[i].pid == pid)
+        {
+            if(g_stdin_table[i].stdin_stream == NULL)
+            {
+                break;
+            }
+            slot = i;
+            break;
+        }
+    }
+    if(slot==-1)
+    {
+        return;
+    }
+
+    g_output_stream_close(g_stdin_table[slot].stdin_stream,NULL,NULL);
+    g_object_unref(g_stdin_table[slot].stdin_stream);
+    g_stdin_table[slot].stdin_stream=NULL;
+    g_stdin_table[slot].pid=0;
 }

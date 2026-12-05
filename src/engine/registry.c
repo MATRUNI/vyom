@@ -57,6 +57,8 @@
 #define HASH_PROCESS_EXEC          0x17d40edbu // wyhash32("vyom:process:exec")
 #define HASH_PROCESS_SPAWN         0x5bc6abecu // wyhash32("vyom:process:spawn")
 #define HASH_PROCESS_KILL          0x00995c6au // wyhash32("vyom:process:kill")
+#define HASH_PROCESS_WRITE         0x8c018336u // wyhash32("vyom:process:write")
+#define HASH_PROCESS_CLOSE_STDIN         0xd87523d8u // wyhash32("vyom:process:close_stdin")
 typedef struct {
     char name[32];
     uint32_t hash;
@@ -210,6 +212,8 @@ app_command_fn lookup_command(const char *name)
         case HASH_PROCESS_EXEC:          return (app_command_fn)handle_process_exec;
         case HASH_PROCESS_SPAWN:         return (app_command_fn)handle_process_spawn;
         case HASH_PROCESS_KILL:          return (app_command_fn)handle_process_kill;
+        case HASH_PROCESS_WRITE:         return (app_command_fn)handle_process_write;
+        case HASH_PROCESS_CLOSE_STDIN:   return (app_command_fn)handle_process_close_stdin;
         default:
         {
             // User commands (search 64-slot cmd_table)
