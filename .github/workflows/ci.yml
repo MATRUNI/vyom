@@ -38,29 +38,25 @@ jobs:
           npm ci
           npm run build
 
-      - name: Compile Vyom Native Windows App
+      - name: Compile & Package Vyom Native Windows App
         shell: msys2 {0}
         run: |
-          make clean
-          make release
+          make package SKIP_FRONTEND=1
           make test
 
-      - name: Verify PE Executable
+      - name: Verify PE Executable & Bundle
         shell: msys2 {0}
         run: |
-          if [ -f "build/app.exe" ]; then
-            ls -lh build/app.exe
-            file build/app.exe
-          else
-            echo "Error: build/app.exe not found!"
-            exit 1
-          fi
+          ls -lh build/app.exe build/Vyom-0.1.0-win64.zip
+          file build/app.exe
 
-      - name: Upload Windows Binary
+      - name: Upload Windows Binary & Bundle
         uses: actions/upload-artifact@v4
         with:
           name: vyom-windows-x64
-          path: build/app.exe
+          path: |
+            build/app.exe
+            build/Vyom-0.1.0-win64.zip
           if-no-files-found: error
 
   build-linux:
@@ -71,10 +67,10 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install GTK4 & WebKitGTK 6.0 Dependencies
+      - name: Install GTK4, WebKitGTK 6.0 & Packaging Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev desktop-file-utils
 
       - name: Setup Node.js for Frontend
         uses: actions/setup-node@v4
@@ -83,36 +79,29 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'frontend/package-lock.json'
 
-      - name: Build Webview Frontend
-        run: |
-          cd frontend
-          npm ci
-          npm run build
+      - name: Install Frontend Dependencies
+        run: cd frontend && npm ci
 
-      - name: Compile Vyom Native Linux App
+      - name: Compile & Package Vyom Native Linux App
         run: |
-          if [ -d "src/platform/linux" ]; then
-            make clean
-            make release
-            make test
-          else
-            echo "No Linux platform code found. Skipping."
-          fi
+          make package
+          make test
 
-      - name: Verify ELF Executable
+      - name: Verify ELF Executable & .deb Bundle
         run: |
-          if [ -f "build/app" ]; then
-            ls -lh build/app
-            file build/app
-            ldd build/app
-          fi
+          ls -lh build/app build/vyom_0.1.0_amd64.deb
+          file build/app
+          dpkg-deb -c build/vyom_0.1.0_amd64.deb
+          ldd build/app
 
-      - name: Upload Linux Binary
+      - name: Upload Linux Binary & .deb
         uses: actions/upload-artifact@v4
         with:
           name: vyom-linux-x64
-          path: build/app
-          if-no-files-found: ignore
+          path: |
+            build/app
+            build/vyom_0.1.0_amd64.deb
+          if-no-files-found: error
 
   build-macos:
     name: Build & Verify (macOS ARM64)
@@ -129,33 +118,25 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'frontend/package-lock.json'
 
-      - name: Build Webview Frontend
-        run: |
-          cd frontend
-          npm ci
-          npm run build
+      - name: Install Frontend Dependencies
+        run: cd frontend && npm ci
 
-      - name: Compile Vyom Native macOS App
+      - name: Compile & Package Vyom Native macOS App
         run: |
-          if [ -d "src/platform/macos" ]; then
-            make clean
-            make
-            make test
-          else
-            echo "No macOS platform code on this branch. Skipping build."
-          fi
+          make package
+          make test
 
-      - name: Verify Mach-O Binary
+      - name: Verify Mach-O Binary & .zip Bundle
         run: |
-          if [ -f "build/app" ]; then
-            ls -lh build/app
-            file build/app
-            otool -L build/app
-          fi
+          ls -lh build/app build/Vyom-0.1.0-macOS.zip
+          file build/app
+          otool -L build/app
 
-      - name: Upload macOS Binary
+      - name: Upload macOS Binary & .zip
         uses: actions/upload-artifact@v4
         with:
           name: vyom-macos-arm64
-          path: build/app
-          if-no-files-found: ignore
+          path: |
+            build/app
+            build/Vyom-0.1.0-macOS.zip
+          if-no-files-found: error
