@@ -180,7 +180,7 @@ int platform_process_spawn(const char *cmd, const char *const *argv)
             if(g_stdin_table[i].pid<=0 && g_stdin_table[i].stdin_stream==NULL)
             {
                 g_stdin_table[i].pid = pid;
-                g_stdin_table[i].stdin_stream = in_s;
+                g_stdin_table[i].stdin_stream = g_object_ref(in_s);
                 break;
             }
         }

@@ -69,11 +69,22 @@ void add_watch_dir(fs_watcher_t *w, const char *dir_path)
     }
 }
 
+static void reset_watcher_fd(fs_watcher_t *w)
+{
+    if (w->fd >= 0) { close(w->fd); w->fd = -1; }
+    w->source_id = 0;
+    w->watch_id = 0;
+}
+
 static gboolean on_inotify_readable(gint fd, GIOCondition cond, gpointer user_data)
 {
     fs_watcher_t *w = (fs_watcher_t *)user_data;
 
-    if (cond & (G_IO_ERR | G_IO_HUP | G_IO_NVAL)) return G_SOURCE_REMOVE;
+    if (cond & (G_IO_ERR | G_IO_HUP | G_IO_NVAL))
+    {
+        reset_watcher_fd(w);
+        return G_SOURCE_REMOVE;
+    }
 
     union {
         char buf[4096];
@@ -113,7 +124,10 @@ static gboolean on_inotify_readable(gint fd, GIOCondition cond, gpointer user_da
     }
 
     if (len < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
+    {
+        reset_watcher_fd(w);
         return G_SOURCE_REMOVE;
+    }
     return G_SOURCE_CONTINUE;
 }
 
@@ -211,10 +225,9 @@ int platform_fs_watch(const char *path, bool recursive)
         return -1;
     }
     w->source_id = g_unix_fd_add(w->fd,G_IO_IN,on_inotify_readable,w);
-    if(w->sub_count==0)
+    if(w->source_id==0)
     {
-        close(w->fd);
-        w->watch_id=0;
+        reset_watcher_fd(w);
         return -1;
     }
     return w->watch_id;

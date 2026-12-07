@@ -380,7 +380,22 @@ void handle_fs_unwatch(const char *args, ipc_reply_t *reply)
 
 void fs_on_watch_event(int watchId, const char *path, const char *event)
 {
-    char json[1024];
-    snprintf(json,sizeof(json),"{\"watchId\": %d, \"path\": \"%s\", \"event\": \"%s\"}",watchId,path,event);
-    platform_app_emit("fs:change",json);
+    char json[2048];
+    int p = snprintf(json, sizeof(json), "{\"watchId\": %d, \"path\": \"", watchId);
+    if (p < 0) return;
+
+    size_t pos = (size_t)p;
+    if (path)
+    {
+        for (const unsigned char *s = (const unsigned char *)path; *s && pos + 80 < sizeof(json); s++)
+        {
+            if (*s == '"' || *s == '\\') { json[pos++] = '\\'; json[pos++] = (char)*s; }
+            else if (*s == '\n')          { json[pos++] = '\\'; json[pos++] = 'n'; }
+            else if (*s == '\r')          { json[pos++] = '\\'; json[pos++] = 'r'; }
+            else if (*s == '\t')          { json[pos++] = '\\'; json[pos++] = 't'; }
+            else if (*s >= 0x20)          { json[pos++] = (char)*s; }
+        }
+    }
+    snprintf(json + pos, sizeof(json) - pos, "\", \"event\": \"%s\"}", event ? event : "");
+    platform_app_emit("fs:change", json);
 }

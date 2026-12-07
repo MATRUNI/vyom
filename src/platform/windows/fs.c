@@ -58,7 +58,10 @@ static DWORD WINAPI watch_thread_proc(LPVOID param)
         HANDLE waits[2] = { w->hStopEvent, hDataEvent };
         DWORD wr = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
         if (wr != WAIT_OBJECT_0 + 1)
+        {
+            CancelIo(w->hDir);
             break; // Stop event or error
+        }
 
         if (!GetOverlappedResult(w->hDir, &ov, &bytes, FALSE) || bytes == 0)
             continue;
