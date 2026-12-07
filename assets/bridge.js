@@ -344,5 +344,15 @@ window.vyom = {
       const res = await window.vyom.invoke("vyom:fs:get_drives");
       return typeof res === "string" ? JSON.parse(res) : res;
     },
+
+    // 11. Watch file/folder
+    watch: async(path,options={})=>{
+      const res = await window.vyom.invoke("vyom:fs:watch",{path,recursive : options.recursive !==false});
+      return typeof res === "string" ? JSON.parse(res) : res;
+    },
+    unwatch: async(watchId)=>{
+      const res = await window.vyom.invoke("vyom:fs:unwatch",{watchId: Number(watchId)});
+      return typeof res === "string" ? JSON.parse(res) : res;
+    }
   },
 };

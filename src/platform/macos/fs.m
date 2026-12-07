@@ -1,4 +1,6 @@
 #import "internal.h"
+#include "fs.h"
+#import <CoreServices/CoreServices.h>
 #include <string.h>
 
 char* platform_path_get_special(const char *name)
@@ -98,3 +100,113 @@ char* platform_fs_get_drives(void)
     return result;
 }
 
+#define MAX_MAC_WATCHES 8
+
+typedef struct {
+    int watch_id;
+    FSEventStreamRef stream;
+    bool recursive;
+    char root_dir[512];
+} mac_watcher_t;
+
+static mac_watcher_t g_watchers[MAX_MAC_WATCHES] = {0};
+
+static void fs_events_callback(ConstFSEventStreamRef streamRef, void *clientCallBackInfo, size_t numEvents, void *eventPaths, const FSEventStreamEventFlags eventFlags[], const FSEventStreamEventId eventIds[])
+{
+    (void)streamRef; (void)eventIds;
+    mac_watcher_t *w = (mac_watcher_t *)clientCallBackInfo;
+    if (!w || w->watch_id == 0) return;
+
+    NSArray<NSString *> *paths = (__bridge NSArray<NSString *> *)eventPaths;
+    for (size_t i = 0; i < numEvents; i++)
+    {
+        const char *p = [paths[i] UTF8String];
+        if (!p) continue;
+
+        if (!w->recursive)
+        {
+            const char *slash = strrchr(p, '/');
+            size_t dir_len = slash ? (size_t)(slash - p) : 0;
+            if (dir_len != strlen(w->root_dir) || strncmp(p, w->root_dir, dir_len) != 0) continue;
+        }
+
+        FSEventStreamEventFlags f = eventFlags[i];
+        const char *ev_str = NULL;
+        if (f & kFSEventStreamEventFlagItemRenamed)       ev_str = "rename";
+        else if (f & kFSEventStreamEventFlagItemRemoved)  ev_str = "delete";
+        else if (f & kFSEventStreamEventFlagItemCreated)  ev_str = "create";
+        else if (f & kFSEventStreamEventFlagItemModified) ev_str = "modify";
+
+        if (ev_str)
+            fs_on_watch_event(w->watch_id, p, ev_str);
+    }
+}
+
+int platform_fs_watch(const char *path, bool recursive)
+{
+    int slot = -1;
+    for (int i = 0; i < MAX_MAC_WATCHES; i++)
+    {
+        if (g_watchers[i].watch_id == 0) { slot = i; break; }
+    }
+    if (slot == -1 || !path) return -1;
+
+    mac_watcher_t *w = &g_watchers[slot];
+    w->watch_id = slot + 1;
+    w->recursive = recursive;
+    snprintf(w->root_dir, sizeof(w->root_dir), "%s", path);
+    size_t rlen = strlen(w->root_dir);
+    while (rlen > 1 && w->root_dir[rlen - 1] == '/')
+        w->root_dir[--rlen] = '\0';
+
+    NSString *nsPath = [NSString stringWithUTF8String:w->root_dir];
+    CFArrayRef pathsToWatch = (__bridge CFArrayRef)@[nsPath];
+
+    FSEventStreamContext ctx = { 0, w, NULL, NULL, NULL };
+    FSEventStreamRef stream = FSEventStreamCreate(
+        NULL, fs_events_callback, &ctx, pathsToWatch,
+        kFSEventStreamEventIdSinceNow, 0.05,
+        kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes);
+
+    if (!stream) { w->watch_id = 0; return -1; }
+
+    FSEventStreamSetDispatchQueue(stream, dispatch_get_main_queue());
+    if (!FSEventStreamStart(stream))
+    {
+        FSEventStreamInvalidate(stream);
+        FSEventStreamRelease(stream);
+        w->watch_id = 0;
+        return -1;
+    }
+
+    w->stream = stream;
+    return w->watch_id;
+}
+
+bool platform_fs_unwatch(int watch_id)
+{
+    if (watch_id <= 0) return false;
+    for (int i = 0; i < MAX_MAC_WATCHES; i++)
+    {
+        if (g_watchers[i].watch_id == watch_id)
+        {
+            mac_watcher_t *w = &g_watchers[i];
+            FSEventStreamStop(w->stream);
+            FSEventStreamInvalidate(w->stream);
+            FSEventStreamRelease(w->stream);
+            w->stream = NULL;
+            w->watch_id = 0;
+            return true;
+        }
+    }
+    return false;
+}
+
+void platform_fs_watch_cleanup_all(void)
+{
+    for (int i = 0; i < MAX_MAC_WATCHES; i++)
+    {
+        if (g_watchers[i].watch_id != 0)
+            platform_fs_unwatch(g_watchers[i].watch_id);
+    }
+}

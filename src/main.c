@@ -32,7 +32,7 @@ int main(int argc, char *argv[])
         #else
             .url = "app://localhost/index.html",
         #endif
-        .developer_extras = true,
+        .developer_extras = false,
         .disable_web_security = true,
         .javascript_enabled = true,
         .auto_load_images = true,

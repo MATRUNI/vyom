@@ -27,6 +27,8 @@
 #define HASH_FS_REMOVE             0x1354a270u // wyhash32("vyom:fs:remove")
 #define HASH_FS_RENAME             0x9462544eu // wyhash32("vyom:fs:rename")
 #define HASH_FS_MOVE               0xae3da64du // wyhash32("vyom:fs:move")
+#define HASH_FS_WATCH              0x54e4f1b4u // wyhash32("vyom:fs:watch")
+#define HASH_FS_UNWATCH            0xad872e5cu // wyhash32("vyom:fs:unwatch")
 #define HASH_CLIPBOARD_WRITE_TEXT  0xfd14bb60u // wyhash32("vyom:clipboard:write_text")
 #define HASH_CLIPBOARD_READ_TEXT   0x989ead8eu // wyhash32("vyom:clipboard:read_text")
 #define HASH_CLIPBOARD_CLEAR       0x8eee9d42u // wyhash32("vyom:clipboard:clear")
@@ -194,6 +196,8 @@ app_command_fn lookup_command(const char *name)
         case HASH_FS_REMOVE:             return (app_command_fn)handle_fs_remove;
         case HASH_FS_RENAME: // rename and move are same operations under the hood
         case HASH_FS_MOVE:               return (app_command_fn)handle_fs_rename;
+        case HASH_FS_WATCH:              return (app_command_fn)handle_fs_watch;
+        case HASH_FS_UNWATCH:            return (app_command_fn)handle_fs_unwatch;
         case HASH_CLIPBOARD_WRITE_TEXT:  return (app_command_fn)handle_clipboard_write;
         case HASH_CLIPBOARD_READ_TEXT:   return (app_command_fn)handle_clipboard_read;
         case HASH_CLIPBOARD_CLEAR:       return (app_command_fn)handle_clipboard_clear;

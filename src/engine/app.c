@@ -4,6 +4,7 @@
 
 int app_run(const app_config_t *config, int argc, char *argv[]) {
     int res = platform_app_run(config, argc, argv);
+    platform_fs_watch_cleanup_all();
     process_cleanup_all();
     return res;
 }

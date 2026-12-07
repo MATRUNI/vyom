@@ -236,6 +236,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         return 0;
     if (win32_process_handle_message(uMsg, wParam, lParam))
         return 0;
+    if (win32_fs_handle_message(uMsg, wParam, lParam))
+        return 0;
     switch (uMsg)
     {
         case WM_DESTROY:

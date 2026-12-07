@@ -55,6 +55,12 @@ char* platform_path_get_special(const char *name);
 
 char* platform_fs_get_drives(void);
 
+int platform_fs_watch(const char *path, bool recursive);
+
+bool platform_fs_unwatch(int watch_id);
+
+void platform_fs_watch_cleanup_all(void);
+
 // 7. Native Notifications & System Tray
 #define TRAY_MAX_SUBITEMS 16
 

@@ -345,3 +345,42 @@ void handle_fs_get_drives(const char *args, ipc_reply_t *reply)
     } 
     else ipc_reply_send(reply, "[]");
 }
+
+// 10. File watcher
+void handle_fs_watch(const char *args, ipc_reply_t *reply)
+{
+    char path[512];
+    if(!json_get_string(args,"path", path, sizeof(path)))
+    {
+        ipc_reply_error(reply,"Missing 'path' argument.");
+        return;
+    }
+    bool recursive = json_get_bool(args,"recursive", true);
+    int watch_id = platform_fs_watch(path,recursive);
+    if(watch_id<=0)
+    {
+        ipc_reply_error(reply, "Failed to watch path.");
+        return;
+    }
+    char reply_buffer[64];
+    snprintf(reply_buffer,sizeof(reply_buffer), "{\"watchId\": %d}",watch_id);
+    ipc_reply_send(reply,reply_buffer);
+}
+
+void handle_fs_unwatch(const char *args, ipc_reply_t *reply)
+{
+    uint64_t watch_id = json_get_uint64(args, "watchId", 0);
+    if(platform_fs_unwatch((int) watch_id))
+    {
+        ipc_reply_send(reply, "{\"success\": true}");
+        return;
+    }
+    ipc_reply_send(reply,"{\"success\": false}");
+}
+
+void fs_on_watch_event(int watchId, const char *path, const char *event)
+{
+    char json[1024];
+    snprintf(json,sizeof(json),"{\"watchId\": %d, \"path\": \"%s\", \"event\": \"%s\"}",watchId,path,event);
+    platform_app_emit("fs:change",json);
+}

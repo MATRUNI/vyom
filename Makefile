@@ -30,7 +30,7 @@ else
         PLATFORM := macos
         EXE :=
         PKG_CFLAGS :=
-        PKG_LIBS := -framework Cocoa -framework WebKit
+        PKG_LIBS := -framework Cocoa -framework WebKit -framework CoreServices
     endif
     TEST_FLAGS := -Wall -Wextra -g -O1 -std=c11 -fsanitize=address,undefined
     MKDIR = mkdir -p $(1)

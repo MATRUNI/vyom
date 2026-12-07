@@ -66,6 +66,9 @@ void  platform_clipboard_clear(void) {}
 bool  platform_clipboard_has_text(void) { return false; }
 char* platform_path_get_special(const char *n) { (void)n; return NULL; }
 char* platform_fs_get_drives(void) { return "[]"; }
+int platform_fs_watch(const char *path, bool recursive) {(void)path; (void)recursive; return 1;}
+bool platform_fs_unwatch(int watch_id) {  (void)watch_id; return true;}
+void platform_fs_watch_cleanup_all(void) {}
 void  platform_notification_send(const char *t, const char *b, const char *i) { (void)t; (void)b; (void)i; }
 void  platform_tray_create(const char *t, const char *i) { (void)t; (void)i; }
 void  platform_tray_set_tooltip(const char *t) { (void)t; }
@@ -112,7 +115,7 @@ TEST(test_registry_commands) {
         "vyom:clipboard:write_text", "vyom:path:get_all",
         "vyom:notification:send", "vyom:tray:create",
         "vyom:process:exec", "vyom:process:spawn", "vyom:process:write",
-        "vyom:process:close_stdin", "vyom:process:kill", NULL
+        "vyom:process:close_stdin", "vyom:fs:watch", "vyom:fs:unwatch", "vyom:process:kill", NULL
     };
     for (int i = 0; cmds[i]; i++) {
         assert(lookup_command(cmds[i]) != NULL);

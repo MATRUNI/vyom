@@ -196,7 +196,7 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
 
 int platform_app_run(const app_config_t *config, int argc, char *argv[])
 {
-    GtkApplication *app = gtk_application_new("com.vyom.app", G_APPLICATION_DEFAULT_FLAGS);
+    GtkApplication *app = gtk_application_new("com.vyom.app", G_APPLICATION_NON_UNIQUE);
     g_signal_connect(app, "activate", G_CALLBACK(activate_callback), (gpointer)config);
 
     g_application_run(G_APPLICATION(app), argc, argv);
