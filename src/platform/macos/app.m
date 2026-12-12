@@ -122,7 +122,10 @@ WKWebView *g_active_webview = nil;
 
     g_active_window = window;
     window.delegate = self;
-    window.title = [NSString stringWithUTF8String:self.config->window->title ? self.config->window->title : "Vyom"];
+    const char *title_src = (self.config->window->title)
+                            ? self.config->window->title
+                            : (self.config->app_name ? self.config->app_name : "Vyom");
+    window.title = [NSString stringWithUTF8String:title_src];
 
     if (!self.config->window->decorations) {
         window.titlebarAppearsTransparent = YES;
@@ -136,7 +139,8 @@ WKWebView *g_active_webview = nil;
     [window center];
 
     WKWebViewConfiguration *webConfig = [[WKWebViewConfiguration alloc] init];
-    VyomSchemeHandler *schemeHandler = [[VyomSchemeHandler alloc] initWithRootDir:@"./dist"];
+    NSString *distRoot = [NSString stringWithUTF8String:(self.config->dist_dir && *self.config->dist_dir) ? self.config->dist_dir : "./dist"];
+    VyomSchemeHandler *schemeHandler = [[VyomSchemeHandler alloc] initWithRootDir:distRoot];
     [webConfig setURLSchemeHandler:schemeHandler forURLScheme:@"app"];
 
     macos_ipc_init(webConfig.userContentController);

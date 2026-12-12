@@ -118,7 +118,7 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
     webkit_security_manager_register_uri_scheme_as_local(sm, "app");
     webkit_security_manager_register_uri_scheme_as_cors_enabled(sm, "app");
     webkit_security_manager_register_uri_scheme_as_secure(sm, "app");
-    webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme_request, "./dist", NULL);
+    webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme_request,(gpointer)(con->dist_dir ? con->dist_dir : "./dist"), NULL);
 
     GtkWidget *webview = webkit_web_view_new();
     g_active_webview = webview;
@@ -196,7 +196,7 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
 
 int platform_app_run(const app_config_t *config, int argc, char *argv[])
 {
-    GtkApplication *app = gtk_application_new("com.vyom.app", G_APPLICATION_NON_UNIQUE);
+    GtkApplication *app = gtk_application_new(config->app_id ? config->app_id : "com.vyom.app", G_APPLICATION_NON_UNIQUE);
     g_signal_connect(app, "activate", G_CALLBACK(activate_callback), (gpointer)config);
 
     g_application_run(G_APPLICATION(app), argc, argv);

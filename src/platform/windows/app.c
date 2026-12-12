@@ -171,7 +171,10 @@ static HRESULT STDMETHODCALLTYPE OnControllerCreated(ICoreWebView2CreateCoreWebV
     controller->lpVtbl->put_IsVisible(controller, TRUE);
 
     wchar_t dist_path[MAX_PATH];
-    GetFullPathNameW(L"dist", MAX_PATH, dist_path, NULL);
+    wchar_t dist_path_buf[MAX_PATH] = {0};
+    const char *dist_src = (g_config && g_config->dist_dir && *g_config->dist_dir) ? g_config->dist_dir : "dist";
+    MultiByteToWideChar(CP_UTF8, 0, dist_src, -1, dist_path_buf, MAX_PATH);
+    GetFullPathNameW(dist_path_buf, MAX_PATH, dist_path, NULL);
 
     ICoreWebView2_3 *wv3 = NULL;
     g_webview->lpVtbl->QueryInterface(g_webview, &IID_ICoreWebView2_3, (void**)&wv3);
@@ -277,16 +280,22 @@ int platform_app_run(const app_config_t *config, int argc, char *argv[])
     HINSTANCE hInstance = GetModuleHandle(NULL);
     (void)argc;
     (void)argv;
-    SetCurrentProcessExplicitAppUserModelID(L"Vyom.Desktop.App");
+    const char *app_id_src = (config && config->app_id && *config->app_id) ? config->app_id : "com.vyom.app";
+    wchar_t app_id_w[256] = {0};
+    MultiByteToWideChar(CP_UTF8, 0, app_id_src, -1, app_id_w, 256);
+    SetCurrentProcessExplicitAppUserModelID(app_id_w);
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     WNDCLASSEXW wc = {0};
     g_config = config;
 
     wc.hInstance = hInstance;
     wc.cbSize = sizeof(WNDCLASSEXW);
-    wchar_t title_w[256] = L"DesktopApp";
-    if (config->window->title)
-        MultiByteToWideChar(CP_UTF8, 0, config->window->title, -1, title_w, 256);
+    wchar_t title_w[256] = L"Vyom";
+    const char *title_src = (config && config->window && config->window->title)
+                            ? config->window->title
+                            : ((config && config->app_name) ? config->app_name : NULL);
+    if (title_src)
+        MultiByteToWideChar(CP_UTF8, 0, title_src, -1, title_w, 256);
 
     wc.lpszClassName = L"VyomWindow";
     wc.lpfnWndProc = WndProc;

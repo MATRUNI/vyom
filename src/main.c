@@ -40,8 +40,12 @@ int main(int argc, char *argv[])
 
     app_config_t config = {
         .window = &win_cfg,
-        .webview = &web_cfg
+        .webview = &web_cfg,
+        .app_id = "com.vyom.app",
+        .dist_dir = "./dist",
+        .app_name = "Vyom"
     };
     app_bind_command("trigger_alert", handle_test_emit);
+    vyom_config_load(&config,"vyom.conf");
     return app_run(&config, argc, argv);
 }
