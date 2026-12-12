@@ -140,3 +140,45 @@ jobs:
             build/app
             build/Vyom-0.1.0-macOS.zip
           if-no-files-found: error
+
+  build-android:
+    name: Build & Verify (Android APK)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js for Frontend
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+
+      - name: Build Webview Frontend
+        run: cd frontend && npm ci && npm run build
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build Android APK
+        run: gradle -p src/platform/android assembleDebug
+
+      - name: Verify APK
+        run: ls -lh src/platform/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vyom-android-apk
+          path: src/platform/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

@@ -3,7 +3,7 @@
 
 #include "registry.h"
 
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__)
 #include <gtk/gtk.h>
 #include <webkit/webkit.h>
 void ipc_init(WebKitUserContentManager *manager);

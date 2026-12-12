@@ -1,9 +1,14 @@
 # Build outputs (C engine & sandbox)
 build/
+.gradle/
+.cxx/
+src/platform/android/app/src/main/assets/
+src/platform/android/app/src/main/res/
 bin/
 *.o
 *.out
 *.txt
+!CMakeLists.txt
 sandbox/
 
 # Frontend dependencies (npm)

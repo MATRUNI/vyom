@@ -219,6 +219,21 @@ window.vyom = {
         window.chrome.webview.postMessage({ id, cmd, args });
       });
     }
+    if(window?.VyomAndroid)
+    {
+      return new Promise((resolve, reject) => {
+        const id = ++this._reqId;
+        const replyEvent = `__reply_${id}`;
+        
+        const handler = (res) => {
+          this.off(replyEvent, handler);
+          if (res.error) reject(new Error(res.error));
+          else resolve(res.result);
+        };
+        this.on(replyEvent, handler);
+        window.VyomAndroid.postMessage( id, cmd, JSON.stringify(args) );
+      });
+    }
 
     return Promise.reject(new Error("No native platform detected."));
   },

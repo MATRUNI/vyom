@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(vyom C)
+set(CMAKE_C_STANDARD 11)
+include_directories(../../../include)
+file(GLOB ENGINE_SRCS "../../../src/engine/*.c")
+file(GLOB ANDROID_SRCS "../../../src/platform/android/*.c")
+add_library(vyom SHARED ${ENGINE_SRCS} ${ANDROID_SRCS})
+target_link_libraries(vyom log)

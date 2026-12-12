@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.vyom.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.vyom.app'
+
+        minSdk 24
+        targetSdk 34
+
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    externalNativeBuild {
+        cmake {
+            path '../CMakeLists.txt'
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = [
+                'src/main/assets',
+                '../../../../dist'
+            ]
+        }
+    }
+}
+
+tasks.register('copyBridge', Copy) {
+    from '../../../../assets/bridge.js'
+    into 'src/main/assets'
+}
+
+tasks.named('preBuild').configure {
+    dependsOn 'copyBridge'
+}
+
+tasks.register('copyIcon', Copy) {
+    from '../../../../assets/icon.png'
+    into 'src/main/res/drawable'
+    rename 'icon.png', 'ic_launcher.png'
+}
+
+tasks.named('preBuild').configure {
+    dependsOn 'copyBridge', 'copyIcon'
+}
