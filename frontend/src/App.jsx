@@ -65,7 +65,7 @@ export default function App() {
           <span className="dot-sep">&bull;</span>
           <span>RUNTIME: <strong>Vyom C11</strong></span>
           <span className="dot-sep">&bull;</span>
-          <span>CORE FOOTPRINT: <strong>&lt; 30 KB</strong></span>
+          <span>CORE FOOTPRINT: <strong>&lt; 100 KB</strong></span>
         </div>
       </footer>
     </div>

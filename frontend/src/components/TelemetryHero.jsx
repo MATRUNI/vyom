@@ -220,7 +220,7 @@ export default function TelemetryHero() {
       const titles = [
         "Vyom (व्योम) — High-Performance Native Runtime",
         "Vyom — 1-Cycle Wyhash32 Dispatch",
-        "Vyom — < 30 KB Micro-Kernel",
+        "Vyom — < 100 KB Micro-Kernel",
         "Vyom — Pure C11 Native Desktop Core"
       ];
       const next = titles[Math.floor(Math.random() * titles.length)];
@@ -381,7 +381,7 @@ export default function TelemetryHero() {
             <span>REACT 19 + C11 RUNTIME</span>
           </div>
           <h1 className="core-title">VYOM</h1>
-          <p className="core-tagline">The weightless desktop runtime. Zero bundled Chromium, infinite canvas.</p>
+          <p className="core-tagline">The weightless cross-platform runtime. Zero bundled Chromium, infinite canvas.</p>
         </div>
 
         <div className="telemetry-capsule-wrapper">
@@ -404,8 +404,8 @@ export default function TelemetryHero() {
       <section className="telemetry-grid">
         <div className="telemetry-card">
           <span className="card-id">SPEC // 01</span>
-          <h3 className="card-heading">&lt; 30 KB Standalone</h3>
-          <p className="card-body">Zero bundled browser, zero Node.js. Pure native Win32 & WebKitGTK bindings.</p>
+          <h3 className="card-heading">&lt; 100 KB Standalone</h3>
+          <p className="card-body">Zero bundled browser, zero Node.js. Native Win32, WebKitGTK, Cocoa &amp; Android JNI bindings.</p>
         </div>
         <div className="telemetry-card">
           <span className="card-id">SPEC // 02</span>

@@ -30,8 +30,6 @@ void  platform_clipboard_write_text(const char *t) { (void)t; }
 char* platform_clipboard_read_text(void) { return NULL; }
 void  platform_clipboard_clear(void) {}
 bool  platform_clipboard_has_text(void) { return false; }
-char* platform_path_get_special(const char *n) { (void)n; return NULL; }
-char* platform_fs_get_drives(void) { return "[]"; }
 int platform_fs_watch(const char *path, bool recursive) {(void)path; (void)recursive; return 1;}
 bool platform_fs_unwatch(int watch_id) {  (void)watch_id; return true;}
 void platform_fs_watch_cleanup_all(void) {}

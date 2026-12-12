@@ -127,31 +127,48 @@ export default function DocsViewer() {
 
     async function loadDocs() {
       try {
+        const t0 = performance.now();
+        let md = "";
+        let source = "DISK";
+
         let filePath = "docs/API.md";
+        let existsOnDisk = false;
         if (window.vyom?.fs?.fileInfo) {
           const info = await window.vyom.fs.fileInfo(filePath);
-          if (!info?.exists) {
+          if (info?.exists) {
+            existsOnDisk = true;
+          } else {
             filePath = "../docs/API.md";
+            const parentInfo = await window.vyom.fs.fileInfo(filePath);
+            existsOnDisk = Boolean(parentInfo?.exists);
           }
         }
 
-        const t0 = performance.now();
-        let offset = 0;
-        let md = "";
-
-        while (true) {
-          const chunk = await window.vyom.fs.readChunk(filePath, offset, 65536);
-          md += chunk.data;
-          if (chunk.eof || chunk.length === 0) break;
-          offset += chunk.length;
+        if (existsOnDisk) {
+          let offset = 0;
+          while (true) {
+            const chunk = await window.vyom.fs.readChunk(filePath, offset, 65536);
+            md += chunk.data;
+            if (chunk.eof || chunk.length === 0) break;
+            offset += chunk.length;
+          }
+        } else {
+          source = "GITHUB";
+          const res = await fetch(
+            "https://raw.githubusercontent.com/MATRUNI/vyom/master/docs/API.md"
+          );
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status} (${res.statusText || "Not Found"})`);
+          }
+          md = await res.text();
         }
 
         const elapsed = (performance.now() - t0).toFixed(2);
-        
+
         // Defer rendering slightly to let the UI finish paint/transition smoothly
         requestAnimationFrame(() => {
           const rendered = renderMarkdown(md);
-          const stats = `STREAMED ${md.length} BYTES FROM DISK IN ${elapsed} MS (CACHED)`;
+          const stats = `LOADED ${md.length} BYTES FROM ${source} IN ${elapsed} MS (CACHED)`;
           cachedHtml = rendered;
           cachedStats = stats;
           setHtmlContent(rendered);
@@ -161,11 +178,16 @@ export default function DocsViewer() {
       } catch (err) {
         isFetching = false;
         setHtmlContent(
-          `<div class="code-block" style="color: var(--danger-crimson);">
-            Failed to stream docs/API.md: ${err.message || err}
+          `<div class="code-block" style="text-align: center; padding: 2.5rem 1.5rem;">
+            <div style="font-size: 2.2rem; font-weight: 700; color: var(--danger-crimson); margin-bottom: 0.5rem;">404</div>
+            <div style="color: var(--starlight); margin-bottom: 0.4rem;">API Docs Unavailable</div>
+            <div style="color: var(--starlight-dim); font-size: 0.8rem;">
+              Could not read <code>docs/API.md</code> locally or fetch from GitHub.<br/>
+              ${err.message || err}
+            </div>
           </div>`
         );
-        setLoadStats("STREAM FAULT");
+        setLoadStats("404 // DOCS UNAVAILABLE");
       }
     }
 

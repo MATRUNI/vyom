@@ -2,7 +2,11 @@ package com.vyom.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -13,6 +17,8 @@ import android.webkit.WebViewClient;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -27,7 +33,7 @@ public class VyomActivity extends Activity
     private WebView webView;
     private String bridgeScript = "";
 
-    private native void nativeInit();
+    private native String nativeInit(String configPath);
     private native void nativeDestroy();
     private native void nativeInvoke(int id, String cmd, String args);
 
@@ -47,12 +53,40 @@ public class VyomActivity extends Activity
         super.onCreate(savedInstanceState);
 
         bridgeScript = readAssetText("bridge.js");
-        nativeInit();
+        String configPath = copyAssetToCache("vyom.conf");
+        String cfgJson = nativeInit(configPath);
 
+        String title = "Vyom";
+        boolean fullscreen = false;
+        boolean devtools = false;
+        boolean jsEnabled = true;
+        boolean domStorage = true;
+        String startUrl = "https://app.localhost/index.html";
+        String userAgent = "";
+
+        try 
+        {
+            JSONObject cfg = new JSONObject(cfgJson);
+            title = cfg.optString("title", title);
+            fullscreen = cfg.optBoolean("fullscreen", false);
+            devtools = cfg.optBoolean("devtools", false);
+            jsEnabled = cfg.optBoolean("javascript_enabled", true);
+            domStorage = cfg.optBoolean("enable_local_storage", true);
+            startUrl = cfg.optString("url", startUrl);
+            if (startUrl.startsWith("app://localhost/"))
+                startUrl = "https://app.localhost/" + startUrl.substring("app://localhost/".length());
+            userAgent = cfg.optString("user_agent", "");
+        } 
+        catch (Exception ignored) {}
+
+        setTitle(title);
+
+        WebView.setWebContentsDebuggingEnabled(devtools);
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
+        settings.setJavaScriptEnabled(jsEnabled);
+        settings.setDomStorageEnabled(domStorage);
+        if (!userAgent.isEmpty()) settings.setUserAgentString(userAgent);
 
         webView.addJavascriptInterface(new VyomBridge(), "VyomAndroid");
         webView.setWebViewClient(new WebViewClient() 
@@ -94,7 +128,8 @@ public class VyomActivity extends Activity
         });
 
         setContentView(webView);
-        webView.loadUrl("https://app.localhost/index.html");
+        if (fullscreen) webView.post(this::applyFullscreen);
+        webView.loadUrl(startUrl);
     }
 
     @Override
@@ -136,6 +171,48 @@ public class VyomActivity extends Activity
         runOnUiThread(() -> {
             if (webView != null) webView.evaluateJavascript(js, null);
         });
+    }
+
+    private String copyAssetToCache(String name) 
+    {
+        try (InputStream is = getAssets().open(name)) 
+        {
+            File out = new File(getCacheDir(), name);
+            try (FileOutputStream fos = new FileOutputStream(out)) 
+            {
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = is.read(buf)) != -1) fos.write(buf, 0, n);
+            }
+            return out.getAbsolutePath();
+        } 
+        catch (Exception e) 
+        {
+            return null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyFullscreen() 
+    {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) 
+        {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) 
+            {
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } 
+        else 
+        {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            );
+        }
     }
 
     private InputStream openDistAsset(String relPath) 

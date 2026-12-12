@@ -1,6 +1,6 @@
 # Vyom (व्योम) — Architecture & API Specification
 
-**Vyom** is an ultra-lightweight, high-performance, cross-platform desktop application runtime written in pure **C11**. It serves as an alternative to Electron and Tauri, achieving a standalone binary size of **< 30 KB** with zero bundled browsers and zero external runtime dependencies.
+**Vyom** is an ultra-lightweight, high-performance, cross-platform application runtime written in pure **C11** (Linux, Windows, macOS, and Android). It serves as an alternative to Electron and Tauri, achieving a native core footprint of **< 100 KB** (~99 KB on Linux, 63 KB `libvyom.so` on Android arm64) with zero bundled browsers and zero external runtime dependencies.
 
 ---
 
@@ -18,8 +18,10 @@
                                v   |
 +-----------------------------------------------------------------+
 |                        IPC BRIDGE LAYER                         |
-|   Linux: WebKitGTK 6.0 ScriptMessageWithReply                   |
+|   Linux:   WebKitGTK 6.0 ScriptMessageWithReply                 |
 |   Windows: WebView2 WebMessage + ExecuteScript                  |
+|   macOS:   WKWebView WKScriptMessageHandler + evaluateJavaScript|
+|   Android: WebView @JavascriptInterface + JNI                   |
 +-----------------------------------------------------------------+
                                |   ^
                     32-bit     |   |  ipc_reply_send(reply, ...)

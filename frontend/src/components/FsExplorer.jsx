@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 const SANDBOX_DIR = "sandbox";
 
 export default function FsExplorer() {
+  const [sandboxDir, setSandboxDir] = useState("sandbox");
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [newItemName, setNewItemName] = useState("");
@@ -10,22 +11,34 @@ export default function FsExplorer() {
   const [fileContent, setFileContent] = useState("");
   const [statusMessage, setStatusMessage] = useState("Initializing sandbox...");
 
+  const resolveSandboxDir = async () => {
+    if (/Android/i.test(navigator.userAgent) && window.vyom?.path?.getSpecial) {
+      try {
+        const appData = await window.vyom.path.getSpecial("appData");
+        if (appData) return `${appData}/sandbox`;
+      } catch (err) {
+        console.error("[sandbox path]", err);
+      }
+    }
+    return SANDBOX_DIR;
+  };
+
   // Initialize sandbox with demo files if not present
-  const initSandbox = async () => {
+  const initSandbox = async (dir) => {
     try {
       if (window.vyom?.fs) {
-        const info = await window.vyom.fs.fileInfo(SANDBOX_DIR);
+        const info = await window.vyom.fs.fileInfo(dir);
         if (!info?.exists) {
-          await window.vyom.fs.createDir(SANDBOX_DIR);
+          await window.vyom.fs.createDir(dir);
           await window.vyom.fs.writeTextFile(
-            `${SANDBOX_DIR}/welcome.txt`,
+            `${dir}/welcome.txt`,
             "Welcome to the Vyom File System Sandbox!\n\n" +
             "This is a dedicated, isolated playground folder.\n" +
             "Feel free to create, edit, chunk-read, and delete files here safely!\n" +
             "Your project source code (src, Makefile, .git) is completely protected.\n"
           );
           await window.vyom.fs.writeTextFile(
-            `${SANDBOX_DIR}/config.json`,
+            `${dir}/config.json`,
             '{\n  "runtime": "Vyom C11",\n  "subsystem": "WebKitGTK / WebView2",\n  "sandboxed": true\n}\n'
           );
         }
@@ -38,10 +51,12 @@ export default function FsExplorer() {
   // Load sandbox directory entries
   const loadDirectory = async () => {
     setLoading(true);
-    setStatusMessage(`Scanning ./${SANDBOX_DIR}...`);
     try {
-      await initSandbox();
-      const list = (await window.vyom?.fs?.readDir?.(SANDBOX_DIR, { offset: 0, limit: 100 })) || [];
+      const dir = await resolveSandboxDir();
+      setSandboxDir(dir);
+      setStatusMessage(`Scanning ${dir}...`);
+      await initSandbox(dir);
+      const list = (await window.vyom?.fs?.readDir?.(dir, { offset: 0, limit: 100 })) || [];
       const sorted = [...list].sort((a, b) => {
         if (a.isDir === b.isDir) return a.name.localeCompare(b.name);
         return a.isDir ? -1 : 1;
@@ -63,7 +78,7 @@ export default function FsExplorer() {
   const handleCreateFile = async () => {
     const trimmed = newItemName.trim().replace(/^\/+/, "");
     if (!trimmed) return;
-    const targetPath = `${SANDBOX_DIR}/${trimmed}`;
+    const targetPath = `${sandboxDir}/${trimmed}`;
     try {
       await window.vyom?.fs?.createFile?.(targetPath);
       setStatusMessage(`Created file: ${targetPath}`);
@@ -78,7 +93,7 @@ export default function FsExplorer() {
   const handleCreateDir = async () => {
     const trimmed = newItemName.trim().replace(/^\/+/, "");
     if (!trimmed) return;
-    const targetPath = `${SANDBOX_DIR}/${trimmed}`;
+    const targetPath = `${sandboxDir}/${trimmed}`;
     try {
       await window.vyom?.fs?.createDir?.(targetPath);
       setStatusMessage(`Created folder: ${targetPath}`);
@@ -92,7 +107,7 @@ export default function FsExplorer() {
   // Remove item with safety check
   const handleRemove = async (name) => {
     // Safety guard: only allow deleting inside sandbox
-    const targetPath = `${SANDBOX_DIR}/${name}`;
+    const targetPath = `${sandboxDir}/${name}`;
     if (!window.confirm(`Delete "${name}" from sandbox?`)) {
       return;
     }
@@ -115,8 +130,8 @@ export default function FsExplorer() {
     const newName = window.prompt(`Rename or move "${name}" to:`, name);
     const trimmed = (newName || "").trim().replace(/^\/+/, "");
     if (!trimmed || trimmed === name) return;
-    const oldPath = `${SANDBOX_DIR}/${name}`;
-    const newPath = `${SANDBOX_DIR}/${trimmed}`;
+    const oldPath = `${sandboxDir}/${name}`;
+    const newPath = `${sandboxDir}/${trimmed}`;
     try {
       await window.vyom?.fs?.rename?.(oldPath, newPath);
       setStatusMessage(`Renamed: ${name} -> ${trimmed}`);
@@ -129,7 +144,7 @@ export default function FsExplorer() {
 
   // View file contents via chunk reader
   const handleViewFile = async (name) => {
-    const targetPath = `${SANDBOX_DIR}/${name}`;
+    const targetPath = `${sandboxDir}/${name}`;
     setSelectedFile(name);
     setFileContent("Streaming file contents via vyom.fs.readChunk()...");
     try {
@@ -147,7 +162,7 @@ export default function FsExplorer() {
         <div className="fs-title-area">
           <h2 className="fs-title">File System Sandbox</h2>
           <p className="fs-subtitle">
-            Safe isolated playground at <code className="md-inline-code">./sandbox/</code> &bull; Project source code protected
+            Safe isolated playground at <code className="md-inline-code">{sandboxDir}/</code> &bull; Project source code protected
           </p>
         </div>
         <div className="fs-status-pill">{statusMessage}</div>
@@ -183,7 +198,7 @@ export default function FsExplorer() {
         <div className="fs-file-panel">
           <div className="fs-panel-header">
             <span>SANDBOX ITEMS ({entries.length})</span>
-            <span style={{ color: "var(--aurora-emerald)" }}>./{SANDBOX_DIR}/</span>
+            <span style={{ color: "var(--aurora-emerald)" }}>{sandboxDir}/</span>
           </div>
 
           <div className="fs-list">
