@@ -136,7 +136,12 @@ WKWebView *g_active_webview = nil;
         window.minSize = NSMakeSize(self.config->window->min_width, self.config->window->min_height);
     }
 
-    [window center];
+    if (self.config->window->max_width > 0 && self.config->window->max_height > 0) {
+        window.maxSize = NSMakeSize(self.config->window->max_width, self.config->window->max_height);
+    }
+
+    if(self.config->window->center_window)
+        [window center];
 
     WKWebViewConfiguration *webConfig = [[WKWebViewConfiguration alloc] init];
     NSString *distRoot = [NSString stringWithUTF8String:(self.config->dist_dir && *self.config->dist_dir) ? self.config->dist_dir : "./dist"];
@@ -150,13 +155,39 @@ WKWebView *g_active_webview = nil;
                                                   injectionTime:WKUserScriptInjectionTimeAtDocumentStart
                                                forMainFrameOnly:NO];
     [webConfig.userContentController addUserScript:script];
+    webConfig.defaultWebpagePreferences.allowsContentJavaScript = self.config->webview->javascript_enabled;
+    webConfig.preferences.javaScriptCanOpenWindowsAutomatically = self.config->webview->javascript_can_open_windows;
 
+    if (self.config->webview->startup_script) {
+        NSString *src = [NSString stringWithUTF8String:self.config->webview->startup_script];
+        WKUserScript *userScript = [[WKUserScript alloc] initWithSource:src
+                                                        injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                                    forMainFrameOnly:NO];
+        [webConfig.userContentController addUserScript:userScript];
+    }
+
+    if (self.config->webview->custom_css) {
+        NSString *css = [NSString stringWithUTF8String:self.config->webview->custom_css];
+        NSString *cssJs = [NSString stringWithFormat:
+            @"window.addEventListener('DOMContentLoaded', () => {"
+            "  const s = document.createElement('style');"
+            "  s.textContent = `%@`;"
+            "  (document.head || document.documentElement).appendChild(s);"
+            "});", css];
+        WKUserScript *cssScript = [[WKUserScript alloc] initWithSource:cssJs
+                                                        injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                                    forMainFrameOnly:NO];
+        [webConfig.userContentController addUserScript:cssScript];
+    }
     if (self.config->webview->developer_extras) {
         [webConfig.preferences setValue:@YES forKey:@"developerExtrasEnabled"];
     }
 
     WKWebView *webView = [[WKWebView alloc] initWithFrame:window.contentView.bounds configuration:webConfig];
     g_active_webview = webView;
+    if (self.config->webview->user_agent) {
+        webView.customUserAgent = [NSString stringWithUTF8String:self.config->webview->user_agent];
+    }
     webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [window.contentView addSubview:webView];
 
@@ -164,6 +195,11 @@ WKWebView *g_active_webview = nil;
     [webView loadRequest:[NSURLRequest requestWithURL:url]];
 
     [window makeKeyAndOrderFront:nil];
+    if (self.config->window->fullscreen) {
+        [window toggleFullScreen:nil];
+    } else if (self.config->window->maximized) {
+        [window zoom:nil];
+    }
     [NSApp activateIgnoringOtherApps:YES];
 }
 

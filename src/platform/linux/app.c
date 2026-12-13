@@ -103,6 +103,14 @@ static void on_load_changed(WebKitWebView *webview, WebKitLoadEvent load_event, 
     if (load_event == WEBKIT_LOAD_STARTED)
         process_cleanup_all();
 }
+static gboolean disable_context_menu(WebKitWebView *webview, WebKitContextMenu *context_menu, GdkEvent *event, gpointer user_data)
+{
+    (void)webview;
+    (void)context_menu;
+    (void)event;
+    (void)user_data;
+    return TRUE;
+}
 
 static void activate_callback(GtkApplication *app, gpointer user_data)
 {
@@ -154,6 +162,9 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
     webkit_settings_set_auto_load_images(settings, con->webview->auto_load_images);
     webkit_settings_set_javascript_can_open_windows_automatically(settings, con->webview->javascript_can_open_windows);
 
+    if (!con->webview->enable_context_menu)
+        g_signal_connect(webview, "context-menu",G_CALLBACK(disable_context_menu), NULL);
+
     WebKitUserContentManager *manager = webkit_web_view_get_user_content_manager(WEBKIT_WEB_VIEW(webview));
     ipc_init(manager);
 
@@ -196,6 +207,8 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
 
 int platform_app_run(const app_config_t *config, int argc, char *argv[])
 {
+    if (config && config->app_name)
+        g_set_application_name(config->app_name);
     GtkApplication *app = gtk_application_new(config->app_id ? config->app_id : "com.vyom.app", G_APPLICATION_NON_UNIQUE);
     g_signal_connect(app, "activate", G_CALLBACK(activate_callback), (gpointer)config);
 

@@ -1,7 +1,10 @@
 #include <jni.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "app.h"
 #include "internal.h"
 #include "ipc.h"
@@ -61,6 +64,146 @@ jobject android_get_activity(void)
     return g_activity;
 }
 
+void android_call_void(const char *name, const char *sig, ...)
+{
+    if (!g_activity) return;
+    bool attached = false;
+    JNIEnv *env = android_get_env(&attached);
+    if (!env) return;
+
+    jclass cls = (*env)->GetObjectClass(env, g_activity);
+    jmethodID mid = cls ? (*env)->GetMethodID(env, cls, name, sig) : NULL;
+    if (mid)
+    {
+        va_list args;
+        va_start(args, sig);
+        (*env)->CallVoidMethodV(env, g_activity, mid, args);
+        va_end(args);
+    }
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    android_detach_env(attached);
+}
+
+void android_call_void_str(const char *name, const char *arg)
+{
+    if (!g_activity) return;
+    bool attached = false;
+    JNIEnv *env = android_get_env(&attached);
+    if (!env) return;
+
+    jclass cls = (*env)->GetObjectClass(env, g_activity);
+    jmethodID mid = cls ? (*env)->GetMethodID(env, cls, name, "(Ljava/lang/String;)V") : NULL;
+    if (mid)
+    {
+        jstring jarg = (*env)->NewStringUTF(env, arg ? arg : "");
+        if (jarg)
+        {
+            (*env)->CallVoidMethod(env, g_activity, mid, jarg);
+            (*env)->DeleteLocalRef(env, jarg);
+        }
+    }
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    android_detach_env(attached);
+}
+
+void android_call_void_2str(const char *name, const char *a, const char *b)
+{
+    if (!g_activity) return;
+    bool attached = false;
+    JNIEnv *env = android_get_env(&attached);
+    if (!env) return;
+
+    jclass cls = (*env)->GetObjectClass(env, g_activity);
+    jmethodID mid = cls ? (*env)->GetMethodID(env, cls, name, "(Ljava/lang/String;Ljava/lang/String;)V") : NULL;
+    if (mid)
+    {
+        jstring ja = (*env)->NewStringUTF(env, a ? a : "");
+        jstring jb = (*env)->NewStringUTF(env, b ? b : "");
+        if (ja && jb) (*env)->CallVoidMethod(env, g_activity, mid, ja, jb);
+        if (ja) (*env)->DeleteLocalRef(env, ja);
+        if (jb) (*env)->DeleteLocalRef(env, jb);
+    }
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    android_detach_env(attached);
+}
+
+bool android_call_bool_2str(const char *name, const char *a, const char *b)
+{
+    if (!g_activity) return false;
+    bool attached = false;
+    JNIEnv *env = android_get_env(&attached);
+    if (!env) return false;
+
+    bool res = false;
+    jclass cls = (*env)->GetObjectClass(env, g_activity);
+    jmethodID mid = cls ? (*env)->GetMethodID(env, cls, name, "(Ljava/lang/String;Ljava/lang/String;)Z") : NULL;
+    if (mid)
+    {
+        jstring ja = (*env)->NewStringUTF(env, a ? a : "");
+        jstring jb = (*env)->NewStringUTF(env, b ? b : "");
+        if (ja && jb) res = (*env)->CallBooleanMethod(env, g_activity, mid, ja, jb) == JNI_TRUE;
+        if (ja) (*env)->DeleteLocalRef(env, ja);
+        if (jb) (*env)->DeleteLocalRef(env, jb);
+    }
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    android_detach_env(attached);
+    return res;
+}
+
+bool android_call_bool(const char *name, const char *sig, ...)
+{
+    if (!g_activity) return false;
+    bool attached = false;
+    JNIEnv *env = android_get_env(&attached);
+    if (!env) return false;
+
+    bool res = false;
+    jclass cls = (*env)->GetObjectClass(env, g_activity);
+    jmethodID mid = cls ? (*env)->GetMethodID(env, cls, name, sig) : NULL;
+    if (mid)
+    {
+        va_list args;
+        va_start(args, sig);
+        res = (*env)->CallBooleanMethodV(env, g_activity, mid, args) == JNI_TRUE;
+        va_end(args);
+    }
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    android_detach_env(attached);
+    return res;
+}
+
+char* android_call_string(const char *name, const char *sig, ...)
+{
+    if (!g_activity) return NULL;
+    bool attached = false;
+    JNIEnv *env = android_get_env(&attached);
+    if (!env) return NULL;
+
+    char *out = NULL;
+    jclass cls = (*env)->GetObjectClass(env, g_activity);
+    jmethodID mid = cls ? (*env)->GetMethodID(env, cls, name, sig) : NULL;
+    if (mid)
+    {
+        va_list args;
+        va_start(args, sig);
+        jstring jstr = (jstring)(*env)->CallObjectMethodV(env, g_activity, mid, args);
+        va_end(args);
+        if (jstr)
+        {
+            const char *utf8 = (*env)->GetStringUTFChars(env, jstr, NULL);
+            if (utf8)
+            {
+                out = strdup(utf8);
+                (*env)->ReleaseStringUTFChars(env, jstr, utf8);
+            }
+            (*env)->DeleteLocalRef(env, jstr);
+        }
+    }
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    android_detach_env(attached);
+    return out;
+}
+
 static void append_json_str(char *dst, size_t cap, size_t *pos, const char *s)
 {
     if (*pos >= cap) return;
@@ -115,7 +258,10 @@ Java_com_vyom_app_VyomActivity_nativeInit(JNIEnv *env, jobject thiz, jstring jCo
         .disable_web_security = true,
         .javascript_enabled = true,
         .auto_load_images = true,
-        .enable_local_storage = true
+        .enable_local_storage = true,
+        .javascript_can_open_windows = false,
+        .startup_script = NULL,
+        .custom_css = NULL,
     };
 
     app_config_t app_cfg = {
@@ -150,6 +296,12 @@ Java_com_vyom_app_VyomActivity_nativeInit(JNIEnv *env, jobject thiz, jstring jCo
     append_json_str(json, cap, &pos, web_cfg.url ? web_cfg.url : "https://app.localhost/index.html");
     pos += (size_t)snprintf(json + pos, cap - pos, ",\"user_agent\":");
     append_json_str(json, cap, &pos, web_cfg.user_agent ? web_cfg.user_agent : "");
+    pos += (size_t)snprintf(json + pos, cap - pos, ",\"auto_load_images\":%s", web_cfg.auto_load_images ? "true" : "false");
+    pos += (size_t)snprintf(json + pos, cap - pos, ",\"javascript_can_open_windows\":%s", web_cfg.javascript_can_open_windows ? "true" : "false");
+    pos += (size_t)snprintf(json + pos, cap - pos, ",\"startup_script\":");
+    append_json_str(json, cap, &pos, web_cfg.startup_script ? web_cfg.startup_script : "");
+    pos += (size_t)snprintf(json + pos, cap - pos, ",\"custom_css\":");
+    append_json_str(json, cap, &pos, web_cfg.custom_css ? web_cfg.custom_css : "");
     if (pos < cap) json[pos++] = '}';
     json[pos] = '\0';
 

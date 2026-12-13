@@ -141,6 +141,21 @@ static ICoreWebView2NavigationStartingEventHandler NavStartingHandler = {
     .lpVtbl = &NavStartingHandlerVtbl
 };
 
+static void add_webview_script(ICoreWebView2 *webview, const char *script)
+{
+    if (!webview || !script) return;
+    int len = MultiByteToWideChar(CP_UTF8, 0, script, -1, NULL, 0);
+    if (len <= 0) return;
+    wchar_t *wide_script = malloc(len * sizeof(wchar_t));
+
+    if (!wide_script) return;
+
+    if (MultiByteToWideChar(CP_UTF8, 0, script, -1, wide_script, len) > 0)
+        webview->lpVtbl->AddScriptToExecuteOnDocumentCreated(webview, wide_script, NULL);
+
+    free(wide_script);
+}
+
 static HRESULT STDMETHODCALLTYPE OnControllerCreated(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler *This, HRESULT result, ICoreWebView2Controller *controller)
 {
     (void)This;
@@ -151,9 +166,35 @@ static HRESULT STDMETHODCALLTYPE OnControllerCreated(ICoreWebView2CreateCoreWebV
 
     controller->lpVtbl->get_CoreWebView2(controller, &g_webview);
     windows_ipc_init(g_webview);
-    wchar_t bridge_w[32768];
-    MultiByteToWideChar(CP_UTF8, 0, bridge_js, -1, bridge_w, 32768);
-    g_webview->lpVtbl->AddScriptToExecuteOnDocumentCreated(g_webview, bridge_w, NULL);
+    
+    add_webview_script(g_webview,bridge_js);
+    if (g_config && g_config->webview) 
+    {
+        if (g_config->webview->startup_script)
+            add_webview_script(g_webview, g_config->webview->startup_script);
+
+        if (g_config->webview->custom_css) 
+        {
+            const char *css = g_config->webview->custom_css;
+
+            const char *js_template =
+                "window.addEventListener('DOMContentLoaded', () => {"
+                "  const style = document.createElement('style');"
+                "  style.textContent = `%s`;"
+                "  (document.head || document.documentElement).appendChild(style);"
+                "});";
+
+            int js_len = snprintf(NULL, 0, js_template, css) + 1;
+            char *js_script = malloc(js_len);
+
+            if (js_script) 
+            {
+                snprintf(js_script, js_len, js_template, css);
+                add_webview_script(g_webview, js_script);
+                free(js_script);
+            }
+        }
+    }
 
     ICoreWebView2Settings *settings = NULL;
     g_webview->lpVtbl->get_Settings(g_webview, (void**)&settings);
@@ -308,21 +349,18 @@ int platform_app_run(const app_config_t *config, int argc, char *argv[])
         style = WS_POPUP;
     if (!config->window->resizable)
         style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+    int x = CW_USEDEFAULT;
+    int y = CW_USEDEFAULT;
 
-    HWND hwnd = CreateWindowExW(
-        0,
-        L"VyomWindow",
-        title_w,
-        style,
-        CW_USEDEFAULT,
-        CW_USEDEFAULT,
-        config->window->width,
-        config->window->height,
-        NULL,
-        NULL,
-        hInstance,
-        NULL
-    );
+    if (g_config && g_config->window && g_config->window->center_window)
+    {
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
+        x = (GetSystemMetrics(SM_CXSCREEN) - g_config->window->width) / 2;
+        y = (GetSystemMetrics(SM_CYSCREEN) - g_config->window->height) / 2;
+    }
+
+    HWND hwnd = CreateWindowExW( 0, L"VyomWindow", title_w, style, x, y, config->window->width, config->window->height, NULL, NULL, hInstance, NULL);
     g_hwnd = hwnd;
 
     HMODULE hRuntime = find_and_load_webview2_runtime();
@@ -334,7 +372,22 @@ int platform_app_run(const app_config_t *config, int argc, char *argv[])
             create_env(TRUE, 0, NULL, NULL, &EnvHandler);
     }
 
-    if (config->window->maximized)
+    if (config->window->fullscreen)
+    {
+        LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+        SetWindowLongPtrW(hwnd, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
+        MONITORINFO mi = { .cbSize = sizeof(mi) };
+        if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mi))
+        {
+            SetWindowPos(hwnd, HWND_TOP,
+                mi.rcMonitor.left, mi.rcMonitor.top,
+                mi.rcMonitor.right - mi.rcMonitor.left,
+                mi.rcMonitor.bottom - mi.rcMonitor.top,
+                SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+        }
+        ShowWindow(hwnd, SW_SHOW);
+    }
+    else if (config->window->maximized)
         ShowWindow(hwnd, SW_MAXIMIZE);
     else
         ShowWindow(hwnd, SW_SHOW);

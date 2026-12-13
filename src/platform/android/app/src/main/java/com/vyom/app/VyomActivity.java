@@ -21,6 +21,12 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import java.util.concurrent.CountDownLatch;
+import android.widget.Toast;
+import android.app.AlertDialog;
 
 public class VyomActivity extends Activity 
 {
@@ -63,7 +69,10 @@ public class VyomActivity extends Activity
         boolean domStorage = true;
         String startUrl = "https://app.localhost/index.html";
         String userAgent = "";
-
+        boolean autoLoadImages = true;
+        boolean jsCanOpenWindows = false;
+        String startupScript = "";
+        String customCss = "";
         try 
         {
             JSONObject cfg = new JSONObject(cfgJson);
@@ -73,12 +82,17 @@ public class VyomActivity extends Activity
             jsEnabled = cfg.optBoolean("javascript_enabled", true);
             domStorage = cfg.optBoolean("enable_local_storage", true);
             startUrl = cfg.optString("url", startUrl);
+            autoLoadImages = cfg.optBoolean("auto_load_images", true);
+            jsCanOpenWindows = cfg.optBoolean("javascript_can_open_windows", false);
+            startupScript = cfg.optString("startup_script", "");
+            customCss = cfg.optString("custom_css", "");
             if (startUrl.startsWith("app://localhost/"))
                 startUrl = "https://app.localhost/" + startUrl.substring("app://localhost/".length());
             userAgent = cfg.optString("user_agent", "");
         } 
         catch (Exception ignored) {}
-
+        final String finalStartupScript = startupScript;
+        final String finalCustomCss = customCss;
         setTitle(title);
 
         WebView.setWebContentsDebuggingEnabled(devtools);
@@ -87,6 +101,8 @@ public class VyomActivity extends Activity
         settings.setJavaScriptEnabled(jsEnabled);
         settings.setDomStorageEnabled(domStorage);
         if (!userAgent.isEmpty()) settings.setUserAgentString(userAgent);
+        settings.setLoadsImagesAutomatically(autoLoadImages);
+        settings.setJavaScriptCanOpenWindowsAutomatically(jsCanOpenWindows);
 
         webView.addJavascriptInterface(new VyomBridge(), "VyomAndroid");
         webView.setWebViewClient(new WebViewClient() 
@@ -124,6 +140,20 @@ public class VyomActivity extends Activity
                 super.onPageStarted(view, url, favicon);
                 if (!bridgeScript.isEmpty()) 
                     view.evaluateJavascript(bridgeScript, null);
+            }
+            @Override
+            public void onPageFinished(WebView view, String url)
+            {
+                super.onPageFinished(view, url);
+                if (!finalStartupScript.isEmpty())
+                    view.evaluateJavascript(finalStartupScript, null);
+                if (!finalCustomCss.isEmpty())
+                {
+                    String cssJs = "(() => { const s = document.createElement('style'); s.textContent = "
+                        + JSONObject.quote(finalCustomCss)
+                        + "; (document.head || document.documentElement).appendChild(s); })();";
+                    view.evaluateJavascript(cssJs, null);
+                }
             }
         });
 
@@ -172,7 +202,101 @@ public class VyomActivity extends Activity
             if (webView != null) webView.evaluateJavascript(js, null);
         });
     }
+    public void onWindowSetTitle(String title) {
+        runOnUiThread(() -> setTitle(title));
+    }
+    public void onWindowClose() {
+        runOnUiThread(this::finish);
+    }
+    public void onWindowMinimize() {
+        runOnUiThread(() -> moveTaskToBack(true));
+    }
+    public int[] onWindowGetSize() {
+        View decor = getWindow().getDecorView();
+        return new int[] { decor.getWidth(), decor.getHeight() };
+    }
+    public void onClipboardWrite(String text) {
+        runOnUiThread(() -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("vyom", text));
+        });
+    }
 
+    public void onClipboardClear() {
+        runOnUiThread(() -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) cm.clearPrimaryClip();
+                else cm.setPrimaryClip(ClipData.newPlainText("", ""));
+            }
+        });
+    }
+
+    public String onClipboardRead() {
+        final String[] out = { null };
+        final CountDownLatch latch = new CountDownLatch(1);
+        runOnUiThread(() -> {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip()) {
+                    ClipData clip = cm.getPrimaryClip();
+                    if (clip != null && clip.getItemCount() > 0) {
+                        CharSequence cs = clip.getItemAt(0).coerceToText(this);
+                        if (cs != null) out[0] = cs.toString();
+                    }
+                }
+            } finally {
+                latch.countDown();
+            }
+        });
+        try { latch.await(); } catch (InterruptedException ignored) {}
+        return out[0];
+    }
+
+    public boolean onClipboardHasText() {
+        final boolean[] has = { false };
+        final CountDownLatch latch = new CountDownLatch(1);
+        runOnUiThread(() -> {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                has[0] = cm != null && cm.hasPrimaryClip()
+                    && cm.getPrimaryClipDescription() != null
+                    && cm.getPrimaryClipDescription().hasMimeType("text/plain");
+            } finally {
+                latch.countDown();
+            }
+        });
+        try { latch.await(); } catch (InterruptedException ignored) {}
+        return has[0];
+    }
+    public void onNotificationSend(String title, String body) {
+        runOnUiThread(() -> {
+            String msg = (title != null && !title.isEmpty()) ? (title + ": " + body) : body;
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+        });
+    }
+
+    public void onDialogMessage(String title, String message) {
+        runOnUiThread(() -> new AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("OK", null)
+            .show());
+    }
+
+    public boolean onDialogConfirm(String title, String message) {
+        final boolean[] confirmed = { false };
+        final CountDownLatch latch = new CountDownLatch(1);
+        runOnUiThread(() -> new AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("OK", (d, w) -> { confirmed[0] = true; latch.countDown(); })
+            .setNegativeButton("Cancel", (d, w) -> { confirmed[0] = false; latch.countDown(); })
+            .setOnCancelListener(d -> latch.countDown())
+            .show());
+        try { latch.await(); } catch (InterruptedException ignored) {}
+        return confirmed[0];
+    }
     private String copyAssetToCache(String name) 
     {
         try (InputStream is = getAssets().open(name)) 

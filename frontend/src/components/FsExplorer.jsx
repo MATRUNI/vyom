@@ -2,14 +2,46 @@ import React, { useState, useEffect } from "react";
 
 const SANDBOX_DIR = "sandbox";
 
+const FolderIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+  </svg>
+);
+
+const FileIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+  </svg>
+);
+
+const EditIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+  </svg>
+);
+
+const TrashIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="3 6 5 6 21 6" />
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </svg>
+);
+
 export default function FsExplorer() {
-  const [sandboxDir, setSandboxDir] = useState("sandbox");
+  const [sandboxDir, setSandboxDir] = useState(SANDBOX_DIR);
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [newItemName, setNewItemName] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
   const [fileContent, setFileContent] = useState("");
-  const [statusMessage, setStatusMessage] = useState("Initializing sandbox...");
+  const [statusMessage, setStatusMessage] = useState("Initializing...");
+  const [watchId, setWatchId] = useState(null);
+  const [watchLogs, setWatchLogs] = useState("// Toggle Watcher to stream live inotify events.\n");
+  const [renamingItem, setRenamingItem] = useState(null);
+  const [renameValue, setRenameValue] = useState("");
 
   const resolveSandboxDir = async () => {
     if (/Android/i.test(navigator.userAgent) && window.vyom?.path?.getSpecial) {
@@ -23,7 +55,6 @@ export default function FsExplorer() {
     return SANDBOX_DIR;
   };
 
-  // Initialize sandbox with demo files if not present
   const initSandbox = async (dir) => {
     try {
       if (window.vyom?.fs) {
@@ -32,14 +63,11 @@ export default function FsExplorer() {
           await window.vyom.fs.createDir(dir);
           await window.vyom.fs.writeTextFile(
             `${dir}/welcome.txt`,
-            "Welcome to the Vyom File System Sandbox!\n\n" +
-            "This is a dedicated, isolated playground folder.\n" +
-            "Feel free to create, edit, chunk-read, and delete files here safely!\n" +
-            "Your project source code (src, Makefile, .git) is completely protected.\n"
+            "Welcome to Vyom File System Sandbox!\n\nCreate, rename, chunk-read, watch, and delete files safely.\n"
           );
           await window.vyom.fs.writeTextFile(
             `${dir}/config.json`,
-            '{\n  "runtime": "Vyom C11",\n  "subsystem": "WebKitGTK / WebView2",\n  "sandboxed": true\n}\n'
+            '{\n  "runtime": "Vyom C11",\n  "sandboxed": true\n}\n'
           );
         }
       }
@@ -48,7 +76,6 @@ export default function FsExplorer() {
     }
   };
 
-  // Load sandbox directory entries
   const loadDirectory = async () => {
     setLoading(true);
     try {
@@ -57,12 +84,11 @@ export default function FsExplorer() {
       setStatusMessage(`Scanning ${dir}...`);
       await initSandbox(dir);
       const list = (await window.vyom?.fs?.readDir?.(dir, { offset: 0, limit: 100 })) || [];
-      const sorted = [...list].sort((a, b) => {
-        if (a.isDir === b.isDir) return a.name.localeCompare(b.name);
-        return a.isDir ? -1 : 1;
-      });
+      const sorted = [...list].sort((a, b) =>
+        a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1
+      );
       setEntries(sorted);
-      setStatusMessage(`Sandbox contains ${list.length} item(s)`);
+      setStatusMessage(`${list.length} item(s)`);
     } catch (err) {
       setStatusMessage(`Scan failed: ${err.message || err}`);
     } finally {
@@ -72,16 +98,33 @@ export default function FsExplorer() {
 
   useEffect(() => {
     loadDirectory();
+    const unlisten = window.vyom?.on?.("fs:watch", (ev) => {
+      setWatchLogs((prev) => `[${new Date().toLocaleTimeString()}] ${ev.event}: ${ev.path}\n${prev}`);
+    });
+    return () => unlisten?.();
   }, []);
 
-  // Create empty file inside sandbox
+  const handleToggleWatch = async () => {
+    try {
+      if (watchId !== null) {
+        await window.vyom?.fs?.unwatch?.(watchId);
+        setWatchId(null);
+        setWatchLogs((prev) => `// Watcher stopped (#${watchId})\n${prev}`);
+      } else {
+        const id = await window.vyom?.fs?.watch?.(sandboxDir, true);
+        setWatchId(id);
+        setWatchLogs(`// Watching ${sandboxDir} (id=${id})...\n`);
+      }
+    } catch (err) {
+      setWatchLogs(`// Watch error: ${err.message || err}`);
+    }
+  };
+
   const handleCreateFile = async () => {
     const trimmed = newItemName.trim().replace(/^\/+/, "");
     if (!trimmed) return;
-    const targetPath = `${sandboxDir}/${trimmed}`;
     try {
-      await window.vyom?.fs?.createFile?.(targetPath);
-      setStatusMessage(`Created file: ${targetPath}`);
+      await window.vyom?.fs?.createFile?.(`${sandboxDir}/${trimmed}`);
       setNewItemName("");
       loadDirectory();
     } catch (err) {
@@ -89,14 +132,11 @@ export default function FsExplorer() {
     }
   };
 
-  // Create folder inside sandbox
   const handleCreateDir = async () => {
     const trimmed = newItemName.trim().replace(/^\/+/, "");
     if (!trimmed) return;
-    const targetPath = `${sandboxDir}/${trimmed}`;
     try {
-      await window.vyom?.fs?.createDir?.(targetPath);
-      setStatusMessage(`Created folder: ${targetPath}`);
+      await window.vyom?.fs?.createDir?.(`${sandboxDir}/${trimmed}`);
       setNewItemName("");
       loadDirectory();
     } catch (err) {
@@ -104,17 +144,13 @@ export default function FsExplorer() {
     }
   };
 
-  // Remove item with safety check
   const handleRemove = async (name) => {
-    // Safety guard: only allow deleting inside sandbox
-    const targetPath = `${sandboxDir}/${name}`;
-    if (!window.confirm(`Delete "${name}" from sandbox?`)) {
-      return;
-    }
-
+    const confirmed = window.vyom?.dialog?.confirm
+      ? await window.vyom.dialog.confirm({ title: "Delete Item", message: `Delete "${name}" from sandbox?` })
+      : window.confirm(`Delete "${name}" from sandbox?`);
+    if (!confirmed) return;
     try {
-      await window.vyom?.fs?.remove?.(targetPath);
-      setStatusMessage(`Removed: ${targetPath}`);
+      await window.vyom?.fs?.remove?.(`${sandboxDir}/${name}`);
       if (selectedFile === name) {
         setSelectedFile(null);
         setFileContent("");
@@ -125,16 +161,17 @@ export default function FsExplorer() {
     }
   };
 
-  // Rename / Move item
-  const handleRename = async (name) => {
-    const newName = window.prompt(`Rename or move "${name}" to:`, name);
-    const trimmed = (newName || "").trim().replace(/^\/+/, "");
+  const handleStartRename = (name) => {
+    setRenamingItem(name);
+    setRenameValue(name);
+  };
+
+  const handleSubmitRename = async (name) => {
+    const trimmed = renameValue.trim().replace(/^\/+/, "");
+    setRenamingItem(null);
     if (!trimmed || trimmed === name) return;
-    const oldPath = `${sandboxDir}/${name}`;
-    const newPath = `${sandboxDir}/${trimmed}`;
     try {
-      await window.vyom?.fs?.rename?.(oldPath, newPath);
-      setStatusMessage(`Renamed: ${name} -> ${trimmed}`);
+      await window.vyom?.fs?.rename?.(`${sandboxDir}/${name}`, `${sandboxDir}/${trimmed}`);
       if (selectedFile === name) setSelectedFile(trimmed);
       loadDirectory();
     } catch (err) {
@@ -142,121 +179,139 @@ export default function FsExplorer() {
     }
   };
 
-  // View file contents via chunk reader
   const handleViewFile = async (name) => {
-    const targetPath = `${sandboxDir}/${name}`;
     setSelectedFile(name);
-    setFileContent("Streaming file contents via vyom.fs.readChunk()...");
+    setFileContent("Reading via vyom.fs.readChunk()...");
     try {
-      const chunk = await window.vyom?.fs?.readChunk?.(targetPath, 0, 16384);
+      const chunk = await window.vyom?.fs?.readChunk?.(`${sandboxDir}/${name}`, 0, 16384);
       setFileContent(chunk.data || "// (Empty file)");
-      setStatusMessage(`Read ${chunk.length} bytes from ${name}`);
+      setStatusMessage(`Read ${chunk.length} B from ${name}`);
     } catch (err) {
-      setFileContent(`Error reading file: ${err.message || err}`);
+      setFileContent(`Error: ${err.message || err}`);
     }
   };
 
   return (
-    <div className="fs-view">
-      <div className="fs-header">
-        <div className="fs-title-area">
-          <h2 className="fs-title">File System Sandbox</h2>
-          <p className="fs-subtitle">
-            Safe isolated playground at <code className="md-inline-code">{sandboxDir}/</code> &bull; Project source code protected
+    <div>
+      <div className="page-header">
+        <div>
+          <h2 className="page-title">File System Sandbox</h2>
+          <p className="page-subtitle">
+            Playground at <code className="md-inline-code">{sandboxDir}/</code>
           </p>
         </div>
-        <div className="fs-status-pill">{statusMessage}</div>
+        <span className="status-pill">{statusMessage}</span>
       </div>
 
-      {/* Action Toolbar */}
       <div className="fs-toolbar">
-        <div className="fs-input-group">
-          <input
-            type="text"
-            className="fs-input"
-            placeholder="New filename or folder..."
-            value={newItemName}
-            onChange={(e) => setNewItemName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleCreateFile()}
-          />
-          <button onClick={handleCreateFile} className="strip-btn" style={{ padding: "0.5rem 0.9rem" }}>
-            + File
-          </button>
-          <button onClick={handleCreateDir} className="strip-btn" style={{ padding: "0.5rem 0.9rem" }}>
-            + Folder
-          </button>
-        </div>
-
-        <button onClick={loadDirectory} className="strip-btn" style={{ padding: "0.5rem 0.9rem" }}>
-          Refresh
-        </button>
+        <input
+          type="text"
+          className="input"
+          placeholder="New filename or folder..."
+          value={newItemName}
+          onChange={(e) => setNewItemName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleCreateFile()}
+        />
+        <button onClick={handleCreateFile} className="btn btn-primary">+ File</button>
+        <button onClick={handleCreateDir} className="btn">+ Folder</button>
+        <button onClick={loadDirectory} className="btn">Refresh</button>
       </div>
 
-      {/* Explorer Split View */}
       <div className="fs-grid">
-        {/* Left: File List */}
-        <div className="fs-file-panel">
+        <div className="fs-panel">
           <div className="fs-panel-header">
-            <span>SANDBOX ITEMS ({entries.length})</span>
-            <span style={{ color: "var(--aurora-emerald)" }}>{sandboxDir}/</span>
+            <span>ITEMS ({entries.length})</span>
+            <span style={{ color: "var(--emerald)" }}>{sandboxDir}/</span>
           </div>
-
           <div className="fs-list">
             {loading ? (
-              <div className="fs-empty">Scanning sandbox...</div>
+              <div className="fs-empty">Scanning...</div>
             ) : entries.length === 0 ? (
-              <div className="fs-empty">Sandbox is empty. Create a file above!</div>
+              <div className="fs-empty">Sandbox is empty.</div>
             ) : (
               entries.map((item) => (
                 <div
                   key={item.name}
                   className={`fs-item ${selectedFile === item.name ? "selected" : ""}`}
-                  onClick={() => !item.isDir && handleViewFile(item.name)}
+                  onClick={() => !item.isDir && renamingItem !== item.name && handleViewFile(item.name)}
                 >
-                  <div className="fs-item-meta">
-                    <span className="fs-item-icon">{item.isDir ? "📁" : "📄"}</span>
-                    <span className="fs-item-name">{item.name}</span>
-                    <span className="fs-item-size">{item.isDir ? "DIR" : `${item.size} B`}</span>
-                  </div>
-                  <div style={{ display: "flex", gap: "0.25rem" }}>
-                    <button
-                      className="fs-del-btn"
-                      style={{ color: "var(--nebula-lavender)" }}
-                      title="Rename or move item"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRename(item.name);
-                      }}
-                    >
-                      ✎
-                    </button>
-                    <button
-                      className="fs-del-btn"
-                      title="Delete item from sandbox"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRemove(item.name);
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </div>
+                  {renamingItem === item.name ? (
+                    <div className="btn-row" style={{ width: "100%", flexWrap: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+                      <input
+                        className="input"
+                        value={renameValue}
+                        autoFocus
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleSubmitRename(item.name);
+                          if (e.key === "Escape") setRenamingItem(null);
+                        }}
+                      />
+                      <button className="btn btn-primary" style={{ padding: "5px 10px" }} onClick={() => handleSubmitRename(item.name)}>
+                        Save
+                      </button>
+                      <button className="btn" style={{ padding: "5px 10px" }} onClick={() => setRenamingItem(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="fs-item-meta">
+                        <span className={`fs-item-icon ${item.isDir ? "dir" : ""}`}>
+                          {item.isDir ? <FolderIcon /> : <FileIcon />}
+                        </span>
+                        <span className="fs-item-name">{item.name}</span>
+                        <span className="fs-item-size">{item.isDir ? "DIR" : `${item.size} B`}</span>
+                      </div>
+                      <div className="btn-row" style={{ gap: "2px", flexWrap: "nowrap" }}>
+                        <button
+                          className="fs-icon-btn"
+                          onClick={(e) => { e.stopPropagation(); handleStartRename(item.name); }}
+                          title="Rename"
+                        >
+                          <EditIcon />
+                        </button>
+                        <button
+                          className="fs-icon-btn danger"
+                          onClick={(e) => { e.stopPropagation(); handleRemove(item.name); }}
+                          title="Delete"
+                        >
+                          <TrashIcon />
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               ))
             )}
           </div>
         </div>
 
-        {/* Right: Chunk Previewer */}
-        <div className="fs-preview-panel">
+        <div className="fs-panel">
           <div className="fs-panel-header">
-            <span>LIVE CHUNK PREVIEW</span>
-            <span style={{ color: "var(--starlight-cyan)" }}>{selectedFile || "None"}</span>
+            <span>CHUNK PREVIEW</span>
+            <span style={{ color: "var(--accent)" }}>{selectedFile || "None"}</span>
           </div>
           <pre className="fs-preview-content">
-            {fileContent || "// Click any file in the sandbox to stream its chunks live into this buffer."}
+            {fileContent || "// Tap a file to stream its contents via vyom.fs.readChunk()."}
           </pre>
         </div>
+      </div>
+
+      <div className="fs-watch-card">
+        <div className="card-header">
+          <span className="card-title">Live FS Watcher (inotify)</span>
+          <button
+            onClick={handleToggleWatch}
+            className={`btn ${watchId !== null ? "btn-danger" : "btn-primary"}`}
+            style={{ padding: "4px 10px", fontSize: "0.75rem" }}
+          >
+            {watchId !== null ? "Stop Watching" : "Start Watching"}
+          </button>
+        </div>
+        <pre className="console-box" style={{ minHeight: "80px", maxHeight: "150px", marginTop: 0 }}>
+          {watchLogs}
+        </pre>
       </div>
     </div>
   );

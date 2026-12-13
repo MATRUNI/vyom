@@ -20,6 +20,18 @@
 #define HASH_CFG_WEBVIEW_URL                    0x698d4c28u // wyhash32("webview.url")
 #define HASH_CFG_WEBVIEW_DEVTOOLS               0x2a44206du // wyhash32("webview.devtools")
 #define HASH_CFG_WEBVIEW_DISABLE_WEB_SECURITY   0xab60354bu // wyhash32("webview.disable_web_security")
+#define HASH_CFG_WINDOW_MAX_WIDTH               0x1f0a0866u // wyhash32("window.max_width")
+#define HASH_CFG_WINDOW_MAX_HEIGHT              0xfe95596au // wyhash32("window.max_height")
+#define HASH_CFG_WINDOW_CENTER_WINDOW           0x50832448u // wyhash32("window.center_window")
+#define HASH_CFG_WINDOW_ICON_NAME               0xdfc78918u // wyhash32("window.icon_name")
+#define HASH_CFG_WEBVIEW_USER_AGENT             0x320512fdu // wyhash32("webview.user_agent")
+#define HASH_CFG_WEBVIEW_CUSTOM_CSS             0x308c9bd3u // wyhash32("webview.custom_css")
+#define HASH_CFG_WEBVIEW_STARTUP_SCRIPT         0x099fafc4u // wyhash32("webview.startup_script")
+#define HASH_CFG_WEBVIEW_JAVASCRIPT_ENABLED     0x4448be13u // wyhash32("webview.javascript_enabled")
+#define HASH_CFG_WEBVIEW_AUTO_LOAD_IMAGES       0x1bf4d1acu // wyhash32("webview.auto_load_images")
+#define HASH_CFG_WEBVIEW_JS_CAN_OPEN_WINDOWS    0x99f7d8d0u // wyhash32("webview.javascript_can_open_windows")
+#define HASH_CFG_WEBVIEW_ENABLE_LOCAL_STORAGE   0x5978bd76u // wyhash32("webview.enable_local_storage")
+#define HASH_CFG_WEBVIEW_ENABLE_CONTEXT_MENU    0x9e52ffccu // wyhash32("webview.enable_context_menu")
 
 static int copy_str(char *dst, size_t cap, const char *src)
 {
@@ -150,6 +162,78 @@ void make_changes(char *key, char *val, app_config_t *config)
         case HASH_CFG_WEBVIEW_DISABLE_WEB_SECURITY:
             if (config->webview)
                 config->webview->disable_web_security = !strcmp(val, "true") || !strcmp(val, "1");
+            break;
+
+        case HASH_CFG_WINDOW_MAX_WIDTH:
+            if (config->window)
+                config->window->max_width = atoi(val);
+            break;
+
+        case HASH_CFG_WINDOW_MAX_HEIGHT:
+            if (config->window)
+                config->window->max_height = atoi(val);
+            break;
+
+        case HASH_CFG_WINDOW_CENTER_WINDOW:
+            if (config->window)
+                config->window->center_window = !strcmp(val, "true") || !strcmp(val, "1");
+            break;
+
+        case HASH_CFG_WINDOW_ICON_NAME: {
+            if (!config->window) break;
+            static char icon_name[256];
+            copy_str(icon_name, sizeof(icon_name), val);
+            config->window->icon_name = icon_name;
+            break;
+        }
+
+        case HASH_CFG_WEBVIEW_USER_AGENT: {
+            if (!config->webview) break;
+            static char user_agent[256];
+            copy_str(user_agent, sizeof(user_agent), val);
+            config->webview->user_agent = user_agent;
+            break;
+        }
+
+        case HASH_CFG_WEBVIEW_CUSTOM_CSS: {
+            if (!config->webview) break;
+            static char custom_css[256];
+            copy_str(custom_css, sizeof(custom_css), val);
+            config->webview->custom_css = custom_css;
+            break;
+        }
+
+        case HASH_CFG_WEBVIEW_STARTUP_SCRIPT: {
+            if (!config->webview) break;
+            static char startup_script[256];
+            copy_str(startup_script, sizeof(startup_script), val);
+            config->webview->startup_script = startup_script;
+            break;
+        }
+
+        case HASH_CFG_WEBVIEW_JAVASCRIPT_ENABLED:
+            if (config->webview)
+                config->webview->javascript_enabled = !strcmp(val, "true") || !strcmp(val, "1");
+            break;
+
+        case HASH_CFG_WEBVIEW_AUTO_LOAD_IMAGES:
+            if (config->webview)
+                config->webview->auto_load_images = !strcmp(val, "true") || !strcmp(val, "1");
+            break;
+
+        case HASH_CFG_WEBVIEW_JS_CAN_OPEN_WINDOWS:
+            if (config->webview)
+                config->webview->javascript_can_open_windows = !strcmp(val, "true") || !strcmp(val, "1");
+            break;
+
+        case HASH_CFG_WEBVIEW_ENABLE_LOCAL_STORAGE:
+            if (config->webview)
+                config->webview->enable_local_storage = !strcmp(val, "true") || !strcmp(val, "1");
+            break;
+
+        case HASH_CFG_WEBVIEW_ENABLE_CONTEXT_MENU:
+            if (config->webview)
+                config->webview->enable_context_menu = !strcmp(val, "true") || !strcmp(val, "1");
             break;
 
         default:
