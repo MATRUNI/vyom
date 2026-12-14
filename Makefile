@@ -91,19 +91,9 @@ run: $(TARGET)
 	@echo   [RUN]   $(TARGET)
 	@$(RUN_TARGET)
 
-# Live dev mode: starts Vite dev server, launches app with -DVYOM_DEV, cleans up on exit
-dev: CFLAGS := $(DEBUG_CFLAGS) -DVYOM_DEV
-dev:
-	@$(call RM,$(BUILD_DIR)/main.o)
-	@$(MAKE) --no-print-directory CFLAGS="$(CFLAGS)" $(TARGET)
-	@echo   [DEV]   Starting Vite dev server on http://localhost:5173 ...
-	@./frontend/node_modules/.bin/vite frontend --port 5173 --strictPort & \
-	VITE_PID=$$!; \
-	cleanup() { pkill -P $$VITE_PID 2>/dev/null || true; kill $$VITE_PID 2>/dev/null || true; wait $$VITE_PID 2>/dev/null || true; }; \
-	trap cleanup EXIT INT TERM; \
-	node -e 'const http=require("http");(function poll(){http.get("http://localhost:5173",r=>{process.exit(0)}).on("error",()=>setTimeout(poll,150))})()'; \
-	echo "  [DEV]   Launching $(TARGET)..."; \
-	$(RUN_TARGET) || true
+# Live dev mode: delegates to cli/vyom.mjs (reads cli.dev_cmd & cli.dev_url from vyom.conf)
+dev: $(TARGET)
+	@node cli/vyom.mjs dev
 
 # Debug build with symbols (-g) and no optimizations (-O0)
 debug: CFLAGS := $(DEBUG_CFLAGS)

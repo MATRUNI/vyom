@@ -1,5 +1,7 @@
 # Build outputs (C engine & sandbox)
 build/
+out/
+cli/bin/
 .gradle/
 .cxx/
 local.properties

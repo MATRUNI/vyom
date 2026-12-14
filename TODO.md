@@ -1,6 +1,6 @@
 # Vyom (व्योम) — Master Engineering Roadmap & TODO
 
-> **Vyom (व्योम)** is an ultra-featherlight (< 30 KB), zero-dependency, cross-platform native desktop application runtime written in pure **C11**, designed as an ultra-minimalist alternative to Electron and Tauri.
+> **Vyom (व्योम)** is an ultra-featherlight (< 100 KB core), zero-dependency, cross-platform native desktop & mobile application runtime written in pure **C11**, designed as an ultra-minimalist alternative to Electron and Tauri.
 
 This document tracks all completed milestones and outlines the comprehensive roadmap of every native function, subsystem, and architecture milestone needed for a complete, production-grade framework.
 
@@ -24,7 +24,7 @@ This document tracks all completed milestones and outlines the comprehensive roa
 
 ## Phase 1: Core Foundation & Shipped Capabilities (Complete ✅)
 
-- [x] **Zero-Dependency C11 Runtime Core**: Standalone binary compiles to `< 30 KB` without bundled Node.js or Chromium.
+- [x] **Zero-Dependency C11 Runtime Core**: Standalone core binary compiles to `< 100 KB` (~99 KB Linux, 63 KB Android `libvyom.so`) without bundled Node.js or Chromium.
 - [x] **O(1) Compile-Time Wyhash32 Hash Router**: 32-bit register command routing in 1 CPU cycle with zero hot-path `strcmp` and robust avalanche properties.
 - [x] **Zero-Allocation JSON Parser**: Lightweight `json_get_string`, `json_get_uint64`, `json_get_bool` (`json_util.c`).
 - [x] **Linux Native Backend**: GTK4 + WebKitGTK 6.0 with `jsc_value_new_string` script replies and `app://localhost/` custom URI scheme.
@@ -113,8 +113,8 @@ This document tracks all completed milestones and outlines the comprehensive roa
 
 ### 3.3 Enhanced Filesystem Operations (`window.vyom.fs`)
 - [ ] **`fs.copy(src, dst)`**: Fast OS-level file copy (`CopyFileW` / `sendfile`).
-- [ ] **`fs.rename(src, dst)`**: Atomic rename / move across filesystem boundaries.
-- [ ] **`fs.watch(path, callback)`**: Live directory / file change watcher (`ReadDirectoryChangesW` / `inotify`).
+- [x] **`fs.rename(src, dst)`**: Atomic rename / move across filesystem boundaries.
+- [x] **`fs.watch(path, callback)`**: Live directory / file change watcher (`ReadDirectoryChangesW` / `inotify` / `FSEvents`).
 
 ---
 
@@ -161,7 +161,7 @@ This document tracks all completed milestones and outlines the comprehensive roa
 - [ ] Auto-remember and restore window width, height, position, and maximized state across app reboots.
 
 ### 5.5 Windows Executable Branding (`.rc` + `windres`)
-- [ ] Embed custom `.ico` app icon into `build/app.exe`.
+- [x] Embed custom `.ico` app icon into `build/app.exe` (`assets/app.rc` + `assets/icon.ico`).
 - [ ] Embed Windows Version Manifest (`ProductName`, `CompanyName`, `LegalCopyright`, `FileVersion`).
 
 ---
@@ -172,7 +172,18 @@ This document tracks all completed milestones and outlines the comprehensive roa
 - [x] Implement `src/platform/macos/ipc.m` via `WKScriptMessageHandlerWithReply`.
 - [x] Wire macOS target flags and framework links in `Makefile` (`-framework Cocoa -framework WebKit`).
 - [x] Apple Silicon (ARM64) CI verification on GitHub Actions (`macos-latest`).
-- [ ] Implement `src/platform/android/` NDK JNI bridge (`libvyom.so`) & AssetLoader.
+- [x] Implement `src/platform/android/` NDK JNI bridge (`libvyom.so`), WebView AssetLoader, `fs`/`fs_watch`/`window`/`clipboard`/`notification`/`dialog`, and compact R8 release APK (`~188 KB`).
+- [ ] Implement Android file picker (`dialog.openFile` / `saveFile` via `ACTION_OPEN_DOCUMENT`).
+- [ ] Implement iOS backend (`src/platform/ios/` CocoaTouch + `WKWebView`).
+
+---
+
+## Phase 7: Runtime Config & Zero-Compiler JS CLI 📦
+
+- [x] `vyom.conf` zero-allocation `wyhash32` runtime config parser (`src/engine/config.c`) wired across Linux, Windows, macOS, and Android.
+- [x] Executable trailer config embedding (`vyom_config_load_embedded`) + `--url` CLI override.
+- [x] Framework-agnostic Node CLI (`cli/vyom.mjs` `dev` & `build`).
+- [ ] Publish prebuilt binaries + npm `vyom` package (`postinstall` / `@vyom/*` platform binaries).
 
 ---
 

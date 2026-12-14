@@ -1,4 +1,5 @@
 #include "app.h"
+#include <string.h>
 
 void handle_system_info(const char *args, ipc_reply_t *reply) 
 {
@@ -27,11 +28,7 @@ int main(int argc, char *argv[])
     };
 
     webview_config_t web_cfg = {
-        #ifdef VYOM_DEV
-            .url = "http://localhost:5173",
-        #else
-            .url = "app://localhost/index.html",
-        #endif
+        .url = "app://localhost/index.html",
         .developer_extras = false,
         .disable_web_security = true,
         .javascript_enabled = true,
@@ -46,6 +43,15 @@ int main(int argc, char *argv[])
         .app_name = "Vyom"
     };
     app_bind_command("trigger_alert", handle_test_emit);
-    vyom_config_load(&config,"vyom.conf");
+    if (!vyom_config_load_embedded(&config))
+        vyom_config_load(&config, "vyom.conf");
+
+    for (int i = 1; i + 1 < argc; i++) {
+        if (strcmp(argv[i], "--url") == 0) {
+            web_cfg.url = argv[i + 1];
+            break;
+        }
+    }
+
     return app_run(&config, argc, argv);
 }

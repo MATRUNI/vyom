@@ -1,7 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
+#ifdef _WIN32
+  #include <windows.h>
+#elif defined(__APPLE__)
+  #include <mach-o/dyld.h>
+#endif
 #include "app.h"
 #include "hash.h"
 
@@ -241,6 +245,38 @@ void make_changes(char *key, char *val, app_config_t *config)
     }
 }
 
+static void parse_line(char *line, app_config_t *config)
+{
+    char *key=NULL, *value=NULL;
+    bool got_key=false;
+    for(int i=0;line[i]!='\0';i++)
+    {
+        if(line[i]=='#' || line[i]=='\n')
+        {
+            line[i]='\0';
+            break;
+        }
+        if(!got_key && line[i]=='=')
+        {
+            line[i]='\0';
+            got_key=true;
+            continue;
+        }
+        if(!got_key && key==NULL)
+        {
+            key = &line[i];
+        }
+        else if(got_key && value==NULL)
+        {
+            value = line + i;
+        }
+    }
+    if(key!=NULL && value!=NULL)
+    {
+        make_changes(trim(key),trim(value),config);
+    }
+}
+
 void vyom_config_load(app_config_t *config, const char *path)
 {
     if(path==NULL) return;
@@ -249,34 +285,77 @@ void vyom_config_load(app_config_t *config, const char *path)
     char line[256];
     while (fgets(line,sizeof(line),config_file)!=NULL)
     {
-        char *key=NULL, *value=NULL;
-        bool got_key=false;
-        for(int i=0;line[i]!='\0';i++)
-        {
-            if(line[i]=='#' || line[i]=='\n')
-            {
-                line[i]='\0';
-                break;
-            }
-            if(!got_key && line[i]=='=')
-            {
-                line[i]='\0';
-                got_key=true;
-                continue;
-            }
-            if(!got_key && key==NULL)
-            {
-                key = &line[i];
-            }
-            else if(got_key && value==NULL)
-            {
-                value = line + i;
-            }
-        }
-        if(key!=NULL && value!=NULL)
-        {
-            make_changes(trim(key),trim(value),config);
-        }
+        parse_line(line,config);
     }
     fclose(config_file);
 }
+
+bool vyom_config_load_embedded(app_config_t *config)
+{
+    bool response = false;
+    if (!config) return false;
+    #ifdef _WIN32
+        char exe_path[MAX_PATH];
+        DWORD n = GetModuleFileNameA(NULL, exe_path, sizeof(exe_path));
+        if (n == 0 || n >= sizeof(exe_path)) return false;
+        FILE *f = fopen(exe_path, "rb");
+    #elif defined(__APPLE__)
+        char exe_path[4096];
+        uint32_t size = sizeof(exe_path);
+        if (_NSGetExecutablePath(exe_path, &size) != 0) return false;
+        FILE *f = fopen(exe_path, "rb");
+    #else
+        FILE *f = fopen("/proc/self/exe", "rb");
+    #endif
+    if (!f) return false;
+
+    if (fseek(f, 0, SEEK_END) != 0) goto fail_f;
+
+    long total = ftell(f);
+
+    if (total < 8) goto fail_f;
+
+    if (fseek(f, total - 8, SEEK_SET) != 0) goto fail_f;
+    uint8_t footer[8];
+
+    if (fread(footer, 1, 8, f) != 8) goto fail_f;
+
+    if (memcmp(footer + 4, "VYOM", 4) != 0) goto fail_f;
+
+    uint32_t len =(uint32_t)footer[0] | ((uint32_t)footer[1] << 8) |
+        ((uint32_t)footer[2] << 16) | ((uint32_t)footer[3] << 24);
+
+    if (len == 0 || (long)len > total - 8) goto fail_f;
+
+    if (fseek(f, total - 8 - (long)len, SEEK_SET) != 0) goto fail_f;
+
+    char *buf = malloc((size_t)len + 1);
+    if (!buf) goto fail_f;
+    if (fread(buf, 1, len, f) != len) goto fail_buf;
+    buf[len] = '\0';
+    char *p = buf;
+    while (*p) 
+    {
+        char line[256];
+        size_t i = 0;
+
+        while (*p && *p != '\n') 
+        {
+            if (i < sizeof(line) - 1) line[i++] = *p;
+            p++;
+        }
+
+        if (*p == '\n') p++;
+        line[i] = '\0';
+        if (i > 0 && line[i - 1] == '\r') line[i - 1] = '\0';
+
+        if (i > 0) parse_line(line, config);
+    }
+    response = true;
+    fail_buf:
+    free(buf);
+    fail_f:
+    fclose(f);
+    return response;
+}
+

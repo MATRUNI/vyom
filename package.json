@@ -1,0 +1,32 @@
+{
+  "name": "vyom",
+  "version": "0.1.0",
+  "description": "Ultra-lightweight C11 + OS WebView runtime CLI",
+  "type": "module",
+  "bin": {
+    "vyom": "./cli/vyom.mjs"
+  },
+  "files": [
+    "cli/"
+  ],
+  "scripts": {
+    "postinstall": "node cli/postinstall.mjs"
+  },
+  "vyom": {
+    "devCmd": "npm --prefix frontend run dev -- --port 5173 --strictPort",
+    "devUrl": "http://localhost:5173",
+    "buildCmd": "npm --prefix frontend run build",
+    "buildDir": "./dist"
+  },
+  "keywords": [
+    "vyom",
+    "webview",
+    "desktop",
+    "c11",
+    "tauri-alternative"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MATRUNI/vyom.git"
+  }
+}

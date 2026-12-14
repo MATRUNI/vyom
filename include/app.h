@@ -57,4 +57,6 @@ void app_emit(const char *event, const char *json_data);
 
 void vyom_config_load(app_config_t *config, const char *path);
 
+bool vyom_config_load_embedded(app_config_t *config);
+
 #endif
