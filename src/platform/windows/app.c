@@ -227,7 +227,7 @@ static HRESULT STDMETHODCALLTYPE OnControllerCreated(ICoreWebView2CreateCoreWebV
 
     EventRegistrationToken nav_token;
     g_webview->lpVtbl->add_NavigationStarting(g_webview, &NavStartingHandler, &nav_token);
-    wchar_t target_url[2048] = L"https://app.localhost/index.html";
+    wchar_t target_url[2048] = L"https://app.localhost/";
     if (g_config && g_config->webview && g_config->webview->url) {
         const char *u = g_config->webview->url;
         if (strncmp(u, "app://localhost/", 16) == 0) {

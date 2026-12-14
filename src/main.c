@@ -28,11 +28,13 @@ int main(int argc, char *argv[])
     };
 
     webview_config_t web_cfg = {
-        .url = "app://localhost/index.html",
+        .url = "app://localhost/",
         .developer_extras = false,
         .disable_web_security = true,
         .javascript_enabled = true,
         .auto_load_images = true,
+        .enable_local_storage = true,
+        .enable_context_menu = true,
     };
 
     app_config_t config = {

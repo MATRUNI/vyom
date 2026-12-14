@@ -252,7 +252,7 @@ Java_com_vyom_app_VyomActivity_nativeInit(JNIEnv *env, jobject thiz, jstring jCo
     };
 
     webview_config_t web_cfg = {
-        .url = "https://app.localhost/index.html",
+        .url = "https://app.localhost/",
         .user_agent = NULL,
         .developer_extras = false,
         .disable_web_security = true,
@@ -293,7 +293,7 @@ Java_com_vyom_app_VyomActivity_nativeInit(JNIEnv *env, jobject thiz, jstring jCo
     pos += (size_t)snprintf(json + pos, cap - pos, ",\"javascript_enabled\":%s", web_cfg.javascript_enabled ? "true" : "false");
     pos += (size_t)snprintf(json + pos, cap - pos, ",\"enable_local_storage\":%s", web_cfg.enable_local_storage ? "true" : "false");
     pos += (size_t)snprintf(json + pos, cap - pos, ",\"url\":");
-    append_json_str(json, cap, &pos, web_cfg.url ? web_cfg.url : "https://app.localhost/index.html");
+    append_json_str(json, cap, &pos, web_cfg.url ? web_cfg.url : "https://app.localhost/");
     pos += (size_t)snprintf(json + pos, cap - pos, ",\"user_agent\":");
     append_json_str(json, cap, &pos, web_cfg.user_agent ? web_cfg.user_agent : "");
     pos += (size_t)snprintf(json + pos, cap - pos, ",\"auto_load_images\":%s", web_cfg.auto_load_images ? "true" : "false");
