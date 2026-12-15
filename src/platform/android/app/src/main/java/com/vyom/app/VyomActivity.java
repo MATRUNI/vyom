@@ -67,7 +67,7 @@ public class VyomActivity extends Activity
         boolean devtools = false;
         boolean jsEnabled = true;
         boolean domStorage = true;
-        String startUrl = "https://app.localhost/index.html";
+        String startUrl = "https://app.localhost/";
         String userAgent = "";
         boolean autoLoadImages = true;
         boolean jsCanOpenWindows = false;

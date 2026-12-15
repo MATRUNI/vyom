@@ -182,8 +182,18 @@ This document tracks all completed milestones and outlines the comprehensive roa
 
 - [x] `vyom.conf` zero-allocation `wyhash32` runtime config parser (`src/engine/config.c`) wired across Linux, Windows, macOS, and Android.
 - [x] Executable trailer config embedding (`vyom_config_load_embedded`) + `--url` CLI override.
-- [x] Framework-agnostic Node CLI (`cli/vyom.mjs` `dev` & `build`).
-- [ ] Publish prebuilt binaries + npm `vyom` package (`postinstall` / `@vyom/*` platform binaries).
+- [x] Framework-agnostic Node CLI (`cli/vyom.mjs` `init`, `dev`, `build [--all]`) + `package.json` `"vyom"` config.
+- [ ] **Zero-Compiler Android & Icon Packaging (`cli/vyom.mjs`)**:
+  - `--android` APK asset repacker + pure-Node APK v2 signer (`node:crypto`).
+  - Custom Windows `.exe` icon swap (`resedit`) & runtime `window.icon` (`LoadImageW`).
+  - macOS `strip -x` + `-Oz` in `Makefile` `release` (shrink `145 KB` -> `~85 KB`).
+- [ ] **Per-App WebView Storage Isolation (`app.id`)**: Isolate `localStorage` & `IndexedDB` per `app.id` (`WebKitNetworkSession` on Linux, `userDataFolder` on Windows).
+- [ ] **External Links (`shell.openExternal` & `target="_blank"`)**: Open external URLs in the OS default browser (`xdg-open` / `ShellExecuteW` / `NSWorkspace` / `Intent.ACTION_VIEW`).
+- [ ] **Linux SPA Reload Fallback**: Ensure `linux/app.c` falls back to `index.html` on unknown `app://localhost/<route>` paths (matching Windows/macOS/Android).
+- [ ] **Vyom Kavach / Vault (`window.vyom.vault`)**: OS-backed encrypted secrets (`DPAPI` Win32, `org.freedesktop.secrets` GDBus Linux, `Keychain` macOS, `Android Keystore` Android).
+- [ ] **Vyom Scope (`permissions.*` in `vyom.conf`)**: Command & path sandbox (`permissions.fs_scope`, `permissions.process`) enforced at `wyhash32` dispatch.
+- [ ] **Auto-Updater (`vyom.updater`)**: Manifest/GitHub Release update check & OTA bundle support (desktop + mobile).
+- [ ] Publish prebuilt binaries + npm `vyom` package (`postinstall` / `v0.1.0` GitHub Release) once all OSes are battle-tested.
 
 ---
 

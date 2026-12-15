@@ -191,7 +191,7 @@ WKWebView *g_active_webview = nil;
     webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [window.contentView addSubview:webView];
 
-    NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:self.config->webview->url ? self.config->webview->url : "app://localhost/index.html"]];
+    NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:self.config->webview->url ? self.config->webview->url : "app://localhost/"]];
     [webView loadRequest:[NSURLRequest requestWithURL:url]];
 
     [window makeKeyAndOrderFront:nil];

@@ -123,7 +123,6 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
 
     WebKitWebContext *context = webkit_web_context_get_default();
     WebKitSecurityManager *sm = webkit_web_context_get_security_manager(context);
-    webkit_security_manager_register_uri_scheme_as_local(sm, "app");
     webkit_security_manager_register_uri_scheme_as_cors_enabled(sm, "app");
     webkit_security_manager_register_uri_scheme_as_secure(sm, "app");
     webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme_request,(gpointer)(con->dist_dir ? con->dist_dir : "./dist"), NULL);
