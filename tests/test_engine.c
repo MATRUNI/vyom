@@ -78,6 +78,7 @@ void  platform_tray_set_menu(const tray_menu_item_t *it, int c) { (void)it; (voi
 void  platform_tray_destroy(void) {}
 bool platform_process_write(int pid, const char *data, size_t len) { return pid > 0 && data && len > 0;}
 void platform_process_close_stdin(int pid) { (void)pid; }
+bool platform_shell_open_external(const char *url) { (void)url; return true; }
 
 static uint8_t g_mock_vault_key[32];
 static bool    g_has_mock_vault_key = false;

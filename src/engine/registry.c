@@ -67,6 +67,7 @@
 #define HASH_VAULT_REMOVE          0x8791e5fbu // wyhash32("vyom:vault:remove")
 #define HASH_VAULT_KEYS            0x6302c227u // wyhash32("vyom:vault:keys")
 #define HASH_VAULT_CLEAR           0xf71a176fu // wyhash32("vyom:vault:clear")
+#define HASH_SHELL_OPEN_EXTERNAL   0xbb26ce0bu // wyhash32("vyom:shell:open_external")
 typedef struct {
     char name[32];
     uint32_t hash;
@@ -169,6 +170,24 @@ static void handle_dialog_confirm(const char *args, ipc_reply_t *reply)
     ipc_reply_send(reply, confirmed ? "{\"confirmed\": true}" : "{\"confirmed\": false}");
 }
 
+static void handle_shell_open_external(const char *args, ipc_reply_t *reply)
+{
+    char url[2048] = {0};
+    if (!json_get_string(args, "url", url, sizeof(url)) || !*url)
+    {
+        ipc_reply_error(reply, "Missing url");
+        return;
+    }
+    bool safe = (strncmp(url, "https://", 8) == 0 || strncmp(url, "http://", 7) == 0 || strncmp(url, "mailto:", 7) == 0);
+    if (!safe)
+    {
+        ipc_reply_error(reply, "Unsupported URL scheme");
+        return;
+    }
+    bool ok = platform_shell_open_external(url);
+    ipc_reply_send(reply, ok ? "{\"ok\": true}" : "{\"ok\": false}");
+}
+
 app_command_fn lookup_command(const char *name) 
 {
     uint32_t hash = wyhash32(name);
@@ -229,6 +248,7 @@ app_command_fn lookup_command(const char *name)
         case HASH_VAULT_REMOVE:          return (app_command_fn)handle_vault_remove;
         case HASH_VAULT_KEYS:            return (app_command_fn)handle_vault_keys;
         case HASH_VAULT_CLEAR:           return (app_command_fn)handle_vault_clear;
+        case HASH_SHELL_OPEN_EXTERNAL:   return (app_command_fn)handle_shell_open_external;
         default:
         {
             // User commands (search 64-slot cmd_table)

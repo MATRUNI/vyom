@@ -107,4 +107,7 @@ bool platform_random_bytes(uint8_t *out, size_t len);
 bool platform_vault_load_key(const char *app_id, uint8_t out_key[32]);
 bool platform_vault_save_key(const char *app_id, const uint8_t key[32]);
 
+// 10. External Shell Links
+bool platform_shell_open_external(const char *url);
+
 #endif

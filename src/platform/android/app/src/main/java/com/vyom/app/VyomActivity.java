@@ -24,6 +24,8 @@ import java.nio.charset.StandardCharsets;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import java.util.concurrent.CountDownLatch;
 import android.widget.Toast;
 import android.app.AlertDialog;
@@ -142,6 +144,21 @@ public class VyomActivity extends Activity
                     return null;
 
                 return new WebResourceResponse(guessMime(rel), "UTF-8", stream);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request)
+            {
+                String url = request.getUrl().toString();
+                if (!url.startsWith("https://app.localhost/") &&
+                    !url.startsWith("http://localhost") &&
+                    !url.startsWith("http://127.0.0.1") &&
+                    (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("mailto:")))
+                {
+                    shellOpenExternal(url);
+                    return true;
+                }
+                return false;
             }
 
             @Override
@@ -385,6 +402,19 @@ public class VyomActivity extends Activity
         if (path.endsWith(".json")) return "application/json";
         if (path.endsWith(".wasm")) return "application/wasm";
         return "application/octet-stream";
+    }
+
+    public boolean shellOpenExternal(String url) {
+        try {
+            if (url == null || url.isEmpty()) return false;
+            if (!url.startsWith("https://") && !url.startsWith("http://") && !url.startsWith("mailto:"))
+                return false;
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private SecretKey getOrCreateVaultKey() throws Exception {

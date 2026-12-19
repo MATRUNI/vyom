@@ -76,6 +76,25 @@ static ULONG STDMETHODCALLTYPE dummy_Release(void *This) {
     (void)This; return 1;
 }
 
+static bool is_external_url_w(const wchar_t *uri)
+{
+    if (!uri) return false;
+    if (wcsncmp(uri, L"https://app.localhost/", 22) == 0) return false;
+    if (wcsncmp(uri, L"app://", 6) == 0) return false;
+    if (wcsncmp(uri, L"http://localhost", 16) == 0 || wcsncmp(uri, L"http://127.0.0.1", 16) == 0) return false;
+    return wcsncmp(uri, L"https://", 8) == 0 || wcsncmp(uri, L"http://", 7) == 0 || wcsncmp(uri, L"mailto:", 7) == 0;
+}
+
+bool platform_shell_open_external(const char *url)
+{
+    if (!url || !*url) return false;
+    wchar_t w_url[2048];
+    if (MultiByteToWideChar(CP_UTF8, 0, url, -1, w_url, 2048) <= 0)
+        return false;
+    HINSTANCE res = ShellExecuteW(NULL, L"open", w_url, NULL, NULL, SW_SHOWNORMAL);
+    return (INT_PTR)res > 32;
+}
+
 static HRESULT STDMETHODCALLTYPE OnNavigationStarting(ICoreWebView2NavigationStartingEventHandler *This, ICoreWebView2 *sender, ICoreWebView2NavigationStartingEventArgs *args)
 {
     (void)This;
@@ -125,6 +144,11 @@ static HRESULT STDMETHODCALLTYPE OnNavigationStarting(ICoreWebView2NavigationSta
                 }
             }
         }
+    }
+    else if (is_external_url_w(uri_w))
+    {
+        args->lpVtbl->put_Cancel(args, TRUE);
+        ShellExecuteW(NULL, L"open", uri_w, NULL, NULL, SW_SHOWNORMAL);
     }
 
     CoTaskMemFree(uri_w);

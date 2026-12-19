@@ -120,8 +120,26 @@ webview.disable_web_security = true
   const devUrl = vyomPkg.devUrl || "http://localhost:5173";
   const client = devUrl.startsWith("https") ? https : http;
 
-  const devProc = spawn(devCmd, { stdio: "inherit", shell: true });
+  const isWin = process.platform === "win32";
+  const devProc = spawn(devCmd, {
+    stdio: ["ignore", "inherit", "inherit"],
+    shell: true,
+    detached: !isWin,
+  });
   let launched = false;
+
+  function killDevServer() {
+    try {
+      if (isWin) {
+        execSync(`taskkill /pid ${devProc.pid} /T /F`, { stdio: "ignore" });
+      } else {
+        process.kill(-devProc.pid, "SIGTERM");
+      }
+    } catch {}
+  }
+
+  process.on("SIGINT", () => { killDevServer(); process.exit(0); });
+  process.on("SIGTERM", () => { killDevServer(); process.exit(0); });
 
   function poll() {
     client.get(devUrl, (res) => {
@@ -130,7 +148,7 @@ webview.disable_web_security = true
       launched = true;
       const child = spawn(binPath, ["--url", devUrl], { stdio: "inherit" });
       child.on("exit", () => {
-        devProc.kill("SIGTERM");
+        killDevServer();
         process.exit(0);
       });
     }).on("error", () => {

@@ -112,6 +112,52 @@ static gboolean disable_context_menu(WebKitWebView *webview, WebKitContextMenu *
     return TRUE;
 }
 
+static bool is_external_url(const char *uri)
+{
+    if (!uri) return false;
+    if (strncmp(uri, "app://", 6) == 0) return false;
+    if (strncmp(uri, "http://localhost", 16) == 0 || strncmp(uri, "http://127.0.0.1", 16) == 0) return false;
+    return strncmp(uri, "https://", 8) == 0 || strncmp(uri, "http://", 7) == 0 || strncmp(uri, "mailto:", 7) == 0;
+}
+
+bool platform_shell_open_external(const char *url)
+{
+    if (!url || !*url) return false;
+    GError *err = NULL;
+    gboolean ok = g_app_info_launch_default_for_uri(url, NULL, &err);
+    if (err) g_error_free(err);
+    return ok == TRUE;
+}
+
+static gboolean on_decide_policy(WebKitWebView *webview, WebKitPolicyDecision *decision, WebKitPolicyDecisionType type, gpointer user_data)
+{
+    (void)webview; (void)user_data;
+    if (type == WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION ||
+        type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION)
+    {
+        WebKitNavigationAction *action = webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(decision));
+        WebKitURIRequest *req = webkit_navigation_action_get_request(action);
+        const char *uri = req ? webkit_uri_request_get_uri(req) : NULL;
+        if (is_external_url(uri))
+        {
+            platform_shell_open_external(uri);
+            webkit_policy_decision_ignore(decision);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static GtkWidget* on_create_webview(WebKitWebView *webview, WebKitNavigationAction *action, gpointer user_data)
+{
+    (void)webview; (void)user_data;
+    WebKitURIRequest *req = webkit_navigation_action_get_request(action);
+    const char *uri = req ? webkit_uri_request_get_uri(req) : NULL;
+    if (is_external_url(uri))
+        platform_shell_open_external(uri);
+    return NULL; // never spawn a second WebView window
+}
+
 static void activate_callback(GtkApplication *app, gpointer user_data)
 {
     app_config_t *con = (app_config_t *)user_data;
@@ -141,6 +187,8 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
     ));
     g_object_unref(session);
     g_active_webview = webview;
+    g_signal_connect(webview, "decide-policy", G_CALLBACK(on_decide_policy), NULL);
+    g_signal_connect(webview, "create", G_CALLBACK(on_create_webview), NULL);
     g_signal_connect(webview, "load-changed", G_CALLBACK(on_load_changed), NULL);
     gtk_widget_set_hexpand(webview, TRUE);
     gtk_widget_set_vexpand(webview, TRUE);
@@ -218,12 +266,14 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
 
 int platform_app_run(const app_config_t *config, int argc, char *argv[])
 {
+    (void)argc;
+    (void)argv;
     if (config && config->app_name)
         g_set_application_name(config->app_name);
     GtkApplication *app = gtk_application_new(config->app_id ? config->app_id : "com.vyom.app", G_APPLICATION_NON_UNIQUE);
     g_signal_connect(app, "activate", G_CALLBACK(activate_callback), (gpointer)config);
 
-    g_application_run(G_APPLICATION(app), argc, argv);
+    g_application_run(G_APPLICATION(app), 0, NULL);
     g_object_unref(app);
     return 0;
 }

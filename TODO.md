@@ -188,7 +188,7 @@ This document tracks all completed milestones and outlines the comprehensive roa
   - Custom Windows `.exe` icon swap (`resedit`) & runtime `window.icon` (`LoadImageW`).
   - macOS `strip -x` + `-Oz` in `Makefile` `release` (shrink `145 KB` -> `~85 KB`).
 - [x] **Per-App WebView Storage Isolation (`app.id`)**: Isolate `localStorage` & `IndexedDB` per `app.id` (`WebKitNetworkSession` on Linux, `userDataFolder` on Windows, `WKWebsiteDataStore` on macOS).
-- [ ] **External Links (`shell.openExternal` & `target="_blank"`)**: Open external URLs in the OS default browser (`xdg-open` / `ShellExecuteW` / `NSWorkspace` / `Intent.ACTION_VIEW`).
+- [x] **External Links (`shell.openExternal` & `target="_blank"`)**: Open external URLs in the OS default browser (`g_app_info_launch_default_for_uri` / `ShellExecuteW` / `NSWorkspace` / `Intent.ACTION_VIEW`).
 - [x] **Linux SPA Reload Fallback**: Ensure `linux/app.c` falls back to `index.html` on unknown `app://localhost/<route>` paths (matching Windows/macOS/Android).
 - [x] **Vyom Kavach / Vault (`window.vyom.vault`)**: OS-backed encrypted secrets (`CredWriteW`/`CredReadW` Win32, `libsecret` Linux, `Keychain` macOS, `AndroidKeyStore` Android).
 - [ ] **Vyom Scope (`permissions.*` in `vyom.conf`)**: Command & path sandbox (`permissions.fs_scope`, `permissions.process`) enforced at `wyhash32` dispatch.

@@ -75,7 +75,7 @@ WKWebView *g_active_webview = nil;
 // -----------------------------------------------------------------------------
 // 2. WINDOW DELEGATE & APPLICATION LIFECYCLE
 // -----------------------------------------------------------------------------
-@interface VyomAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
+@interface VyomAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate>
 @property (nonatomic, assign) const app_config_t *config;
 @end
 
@@ -195,6 +195,8 @@ WKWebView *g_active_webview = nil;
 
     WKWebView *webView = [[WKWebView alloc] initWithFrame:window.contentView.bounds configuration:webConfig];
     g_active_webview = webView;
+    webView.navigationDelegate = self;
+    webView.UIDelegate = self;
     if (self.config->webview->user_agent) {
         webView.customUserAgent = [NSString stringWithUTF8String:self.config->webview->user_agent];
     }
@@ -213,6 +215,35 @@ WKWebView *g_active_webview = nil;
     [NSApp activateIgnoringOtherApps:YES];
 }
 
+- (BOOL)isExternalURL:(NSURL *)url {
+    if (!url) return NO;
+    NSString *s = url.absoluteString;
+    if (!s) return NO;
+    if ([s hasPrefix:@"app://"]) return NO;
+    if ([s hasPrefix:@"http://localhost"] || [s hasPrefix:@"http://127.0.0.1"]) return NO;
+    return [s hasPrefix:@"https://"] || [s hasPrefix:@"http://"] || [s hasPrefix:@"mailto:"];
+}
+
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+    (void)webView;
+    NSURL *url = navigationAction.request.URL;
+    if ([self isExternalURL:url]) {
+        [[NSWorkspace sharedWorkspace] openURL:url];
+        decisionHandler(WKNavigationActionPolicyCancel);
+        return;
+    }
+    decisionHandler(WKNavigationActionPolicyAllow);
+}
+
+- (WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures {
+    (void)webView; (void)configuration; (void)windowFeatures;
+    NSURL *url = navigationAction.request.URL;
+    if ([self isExternalURL:url]) {
+        [[NSWorkspace sharedWorkspace] openURL:url];
+    }
+    return nil;
+}
+
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
     (void)sender;
     return YES;
@@ -223,6 +254,17 @@ WKWebView *g_active_webview = nil;
 // -----------------------------------------------------------------------------
 // 3. PLATFORM RUNNER & EVENT EMITTER
 // -----------------------------------------------------------------------------
+bool platform_shell_open_external(const char *url)
+{
+    if (!url || !*url) return false;
+    @autoreleasepool {
+        NSString *nsUrl = [NSString stringWithUTF8String:url];
+        NSURL *parsed = nsUrl ? [NSURL URLWithString:nsUrl] : nil;
+        if (!parsed) return false;
+        return [[NSWorkspace sharedWorkspace] openURL:parsed] == YES;
+    }
+}
+
 int platform_app_run(const app_config_t *config, int argc, char *argv[])
 {
     (void)argc; (void)argv;

@@ -398,4 +398,12 @@ window.vyom = {
       return Boolean(parsed && parsed.cleared);
     }
   },
+
+  shell: {
+    openExternal: async (url) => {
+      const res = await window.vyom.invoke("vyom:shell:open_external", { url });
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return Boolean(parsed && parsed.ok);
+    }
+  },
 };
