@@ -185,8 +185,16 @@ static bool vault_save(void)
           && fwrite(mac, 1, sizeof(mac), fp) == sizeof(mac)
           && fwrite(cipher, 1, plain_len, fp) == plain_len;
         fclose(fp);
-        if (ok) ok = (rename(tmp_path, g_vault_path) == 0);
-        if (!ok) remove(tmp_path);
+        #ifdef _WIN32
+            if (ok)
+            {
+                remove(g_vault_path);
+                ok = (rename(tmp_path, g_vault_path) == 0);
+            }
+        #else
+            if (ok) ok = (rename(tmp_path, g_vault_path) == 0);
+        #endif
+            if (!ok) remove(tmp_path);
     }
 
     free(cipher);
