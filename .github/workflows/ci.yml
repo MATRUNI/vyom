@@ -104,7 +104,6 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    if: false
     name: Build & Verify (macOS ARM64)
     runs-on: macos-latest
 
