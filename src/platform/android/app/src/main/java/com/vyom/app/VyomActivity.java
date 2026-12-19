@@ -28,6 +28,16 @@ import java.util.concurrent.CountDownLatch;
 import android.widget.Toast;
 import android.app.AlertDialog;
 
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
 public class VyomActivity extends Activity 
 {
 
@@ -375,5 +385,61 @@ public class VyomActivity extends Activity
         if (path.endsWith(".json")) return "application/json";
         if (path.endsWith(".wasm")) return "application/wasm";
         return "application/octet-stream";
+    }
+
+    private SecretKey getOrCreateVaultKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        final String alias = "vyom_vault_master";
+        if (!ks.containsAlias(alias)) {
+            KeyGenerator kg = KeyGenerator.getInstance(
+                    KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            kg.init(new KeyGenParameterSpec.Builder(
+                    alias,
+                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build());
+            kg.generateKey();
+        }
+        return ((KeyStore.SecretKeyEntry) ks.getEntry(alias, null)).getSecretKey();
+    }
+
+    public boolean vaultSaveKey(String appId, String hexKey) {
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateVaultKey());
+            byte[] iv = cipher.getIV();
+            byte[] enc = cipher.doFinal(hexKey.getBytes(StandardCharsets.UTF_8));
+
+            String payload = Base64.encodeToString(iv, Base64.NO_WRAP) + ":" +
+                             Base64.encodeToString(enc, Base64.NO_WRAP);
+            SharedPreferences prefs = getSharedPreferences("vyom_vault", MODE_PRIVATE);
+            return prefs.edit().putString(appId, payload).commit();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public String vaultLoadKey(String appId) {
+        try {
+            SharedPreferences prefs = getSharedPreferences("vyom_vault", MODE_PRIVATE);
+            String payload = prefs.getString(appId, null);
+            if (payload == null) return null;
+
+            String[] parts = payload.split(":", 2);
+            if (parts.length != 2) return null;
+
+            byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
+            byte[] enc = Base64.decode(parts[1], Base64.NO_WRAP);
+
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateVaultKey(), new GCMParameterSpec(128, iv));
+            byte[] plain = cipher.doFinal(enc);
+            return new String(plain, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

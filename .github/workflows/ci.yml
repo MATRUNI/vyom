@@ -142,7 +142,6 @@ jobs:
           if-no-files-found: error
 
   build-android:
-    if: false
     name: Build & Verify (Android APK)
     runs-on: ubuntu-latest
 
