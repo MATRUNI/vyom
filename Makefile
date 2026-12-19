@@ -12,7 +12,7 @@ ifeq ($(OS), Windows_NT)
     WINDRES ?= windres
     RES_OBJ := $(BUILD_DIR)/app_res.o
     PKG_CFLAGS :=
-    PKG_LIBS := -luser32 -lgdi32 -lole32 -lshlwapi -lcomdlg32 -lshell32
+    PKG_LIBS := -luser32 -lgdi32 -lole32 -lshlwapi -lcomdlg32 -lshell32 -lbcrypt -ladvapi32
     TEST_FLAGS := -Wall -Wextra -g -O1 -std=c11
     MKDIR = mkdir -p $(1)
     RM = rm -rf $(1) 

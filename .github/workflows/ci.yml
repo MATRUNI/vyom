@@ -9,7 +9,6 @@ on:
 
 jobs:
   build-windows:
-    if: false
     name: Build & Verify (Windows x64)
     runs-on: windows-latest
 
