@@ -8,6 +8,7 @@
 #include "native_path.h"
 #include "clipboard.h"
 #include "json_util.h"
+#include "vault.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -61,6 +62,11 @@
 #define HASH_PROCESS_KILL          0x00995c6au // wyhash32("vyom:process:kill")
 #define HASH_PROCESS_WRITE         0x8c018336u // wyhash32("vyom:process:write")
 #define HASH_PROCESS_CLOSE_STDIN         0xd87523d8u // wyhash32("vyom:process:close_stdin")
+#define HASH_VAULT_SET             0x20e93bc8u // wyhash32("vyom:vault:set")
+#define HASH_VAULT_GET             0xeec4bf53u // wyhash32("vyom:vault:get")
+#define HASH_VAULT_REMOVE          0x8791e5fbu // wyhash32("vyom:vault:remove")
+#define HASH_VAULT_KEYS            0x6302c227u // wyhash32("vyom:vault:keys")
+#define HASH_VAULT_CLEAR           0xf71a176fu // wyhash32("vyom:vault:clear")
 typedef struct {
     char name[32];
     uint32_t hash;
@@ -218,6 +224,11 @@ app_command_fn lookup_command(const char *name)
         case HASH_PROCESS_KILL:          return (app_command_fn)handle_process_kill;
         case HASH_PROCESS_WRITE:         return (app_command_fn)handle_process_write;
         case HASH_PROCESS_CLOSE_STDIN:   return (app_command_fn)handle_process_close_stdin;
+        case HASH_VAULT_SET:             return (app_command_fn)handle_vault_set;
+        case HASH_VAULT_GET:             return (app_command_fn)handle_vault_get;
+        case HASH_VAULT_REMOVE:          return (app_command_fn)handle_vault_remove;
+        case HASH_VAULT_KEYS:            return (app_command_fn)handle_vault_keys;
+        case HASH_VAULT_CLEAR:           return (app_command_fn)handle_vault_clear;
         default:
         {
             // User commands (search 64-slot cmd_table)

@@ -370,4 +370,32 @@ window.vyom = {
       return typeof res === "string" ? JSON.parse(res) : res;
     }
   },
+
+  vault: {
+    set: async (key, value) => {
+      const res = await window.vyom.invoke("vyom:vault:set", { key, value });
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return Boolean(parsed && parsed.ok);
+    },
+    get: async (key) => {
+      const res = await window.vyom.invoke("vyom:vault:get", { key });
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return parsed ? parsed.value : null;
+    },
+    remove: async (key) => {
+      const res = await window.vyom.invoke("vyom:vault:remove", { key });
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return Boolean(parsed && parsed.removed);
+    },
+    keys: async () => {
+      const res = await window.vyom.invoke("vyom:vault:keys");
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return parsed && Array.isArray(parsed.keys) ? parsed.keys : [];
+    },
+    clear: async () => {
+      const res = await window.vyom.invoke("vyom:vault:clear");
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return Boolean(parsed && parsed.cleared);
+    }
+  },
 };

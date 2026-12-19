@@ -23,7 +23,7 @@ else
     ifeq ($(UNAME_S), Linux)
         PLATFORM := linux
         EXE :=
-        PKGS := webkitgtk-6.0 gtk4
+        PKGS := webkitgtk-6.0 gtk4 libsecret-1
         PKG_CFLAGS := $(shell pkg-config --cflags $(PKGS))
         PKG_LIBS := $(shell pkg-config --libs $(PKGS))
     else ifeq ($(UNAME_S), Darwin)

@@ -4,6 +4,8 @@
 #include <assert.h>
 
 #include "hash.h"
+#include "crypto.h"
+#include "vault.h"
 #include "json_util.h"
 #include "registry.h"
 #include "platform.h"
@@ -76,6 +78,28 @@ void  platform_tray_set_menu(const tray_menu_item_t *it, int c) { (void)it; (voi
 void  platform_tray_destroy(void) {}
 bool platform_process_write(int pid, const char *data, size_t len) { return pid > 0 && data && len > 0;}
 void platform_process_close_stdin(int pid) { (void)pid; }
+
+static uint8_t g_mock_vault_key[32];
+static bool    g_has_mock_vault_key = false;
+
+bool platform_random_bytes(uint8_t *out, size_t len) {
+    for (size_t i = 0; i < len; i++) out[i] = (uint8_t)(i * 31 + 7);
+    return true;
+}
+
+bool platform_vault_load_key(const char *app_id, uint8_t out_key[32]) {
+    (void)app_id;
+    if (!g_has_mock_vault_key) return false;
+    memcpy(out_key, g_mock_vault_key, 32);
+    return true;
+}
+
+bool platform_vault_save_key(const char *app_id, const uint8_t key[32]) {
+    (void)app_id;
+    memcpy(g_mock_vault_key, key, 32);
+    g_has_mock_vault_key = true;
+    return true;
+}
 
 // Process mocks (returns heap buffers just like real OS backend so ASan checks free()!)
 bool platform_process_exec(const char *cmd, const char *const *argv, int timeout_ms, process_result_t *out) {
@@ -203,12 +227,66 @@ TEST(test_fs_roundtrip) {
     assert(!r.is_error);
 }
 
+TEST(test_crypto_aead) {
+    const uint8_t key[32] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+                              17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32 };
+    const uint8_t nonce[24] = { 42, 1, 2, 3, 4, 5, 6, 7 };
+    const uint8_t msg[] = "{\"api_key\":\"vyom_secret_123\"}";
+    const size_t len = sizeof(msg) - 1;
+
+    uint8_t cipher[64] = {0};
+    uint8_t plain[64] = {0};
+    uint8_t mac[16] = {0};
+
+    crypto_aead_lock(cipher, mac, key, nonce, NULL, 0, msg, len);
+    assert(memcmp(cipher, msg, len) != 0);
+
+    assert(crypto_aead_unlock(plain, mac, key, nonce, NULL, 0, cipher, len) == 0);
+    assert(memcmp(plain, msg, len) == 0);
+
+    // Tampering 1 bit must fail authentication
+    cipher[0] ^= 0x01;
+    assert(crypto_aead_unlock(plain, mac, key, nonce, NULL, 0, cipher, len) != 0);
+}
+
+TEST(test_vault_roundtrip) {
+    remove("vault.vyom");
+    g_has_mock_vault_key = false;
+
+    assert(vault_init("com.vyom.test"));
+    assert(vault_set("api_key", "sk_test_123"));
+    assert(vault_set("token", "line1\n\"quoted\""));
+    vault_shutdown();
+
+    // Reload from encrypted vault.vyom on disk
+    assert(vault_init("com.vyom.test"));
+    char *v1 = vault_get("api_key");
+    char *v2 = vault_get("token");
+    assert(v1 && strcmp(v1, "sk_test_123") == 0);
+    assert(v2 && strcmp(v2, "line1\n\"quoted\"") == 0);
+    free(v1);
+    free(v2);
+
+    assert(vault_remove("api_key"));
+    assert(vault_get("api_key") == NULL);
+
+    char *keys = vault_keys_json();
+    assert(keys && strcmp(keys, "[\"token\"]") == 0);
+    free(keys);
+
+    assert(vault_clear());
+    vault_shutdown();
+    remove("vault.vyom");
+}
+
 int main(void) {
     printf("=== Vyom C11 Engine Unit Tests ===\n");
     RUN(test_registry_commands);
     RUN(test_json_util);
     RUN(test_process_exec_and_spawn_table);
     RUN(test_fs_roundtrip);
+    RUN(test_crypto_aead);
+    RUN(test_vault_roundtrip);
     printf("=== ALL TESTS PASSED (0 Leaks / 0 UB) ===\n");
     return 0;
 }
