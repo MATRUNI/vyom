@@ -1,5 +1,6 @@
 #import "internal.h"
 #include <sys/stat.h>
+#import <CommonCrypto/CommonDigest.h>
 #include "bridge.h"
 #include "memi.h"
 
@@ -144,6 +145,15 @@ WKWebView *g_active_webview = nil;
         [window center];
 
     WKWebViewConfiguration *webConfig = [[WKWebViewConfiguration alloc] init];
+    if (@available(macOS 14.0, *)) {
+        const char *appId = (self.config->app_id && *self.config->app_id) ? self.config->app_id : "com.vyom.app";
+        unsigned char hash[CC_SHA256_DIGEST_LENGTH];
+        CC_SHA256(appId, (CC_LONG)strlen(appId), hash);
+        hash[6] = (hash[6] & 0x0F) | 0x40; // UUID v4/deterministic version bits
+        hash[8] = (hash[8] & 0x3F) | 0x80; // RFC 4122 variant
+        NSUUID *storeId = [[NSUUID alloc] initWithUUIDBytes:hash];
+        webConfig.websiteDataStore = [WKWebsiteDataStore dataStoreForIdentifier:storeId];
+    }
     NSString *distRoot = [NSString stringWithUTF8String:(self.config->dist_dir && *self.config->dist_dir) ? self.config->dist_dir : "./dist"];
     VyomSchemeHandler *schemeHandler = [[VyomSchemeHandler alloc] initWithRootDir:distRoot];
     [webConfig setURLSchemeHandler:schemeHandler forURLScheme:@"app"];

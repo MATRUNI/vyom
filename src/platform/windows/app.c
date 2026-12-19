@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <shobjidl.h>
+#include <shlobj.h>
 #include "webview2_lite.h"
 #include "bridge.h"
 
@@ -369,7 +370,20 @@ int platform_app_run(const app_config_t *config, int argc, char *argv[])
         CreateWebViewEnvironmentWithOptionsInternalFn create_env =
             (CreateWebViewEnvironmentWithOptionsInternalFn)(void *)GetProcAddress(hRuntime, "CreateWebViewEnvironmentWithOptionsInternal");
         if (create_env)
-            create_env(TRUE, 0, NULL, NULL, &EnvHandler);
+        {
+            wchar_t user_data[MAX_PATH] = {0};
+            wchar_t local_app[MAX_PATH] = {0};
+            wchar_t w_id[128] = {0};
+            const char *app_id = (config->app_id && *config->app_id) ? config->app_id : "com.vyom.app";
+            MultiByteToWideChar(CP_UTF8, 0, app_id, -1, w_id, 128);
+
+            if (GetEnvironmentVariableW(L"LOCALAPPDATA", local_app, MAX_PATH) > 0)
+            {
+                _snwprintf(user_data, MAX_PATH, L"%ls\\%ls\\webview", local_app, w_id);
+                SHCreateDirectoryExW(NULL, user_data, NULL);
+            }
+            create_env(TRUE, 0, user_data[0] ? user_data : NULL, NULL, &EnvHandler);
+        }
     }
 
     if (config->window->fullscreen)

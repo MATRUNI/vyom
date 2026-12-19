@@ -127,7 +127,19 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
     webkit_security_manager_register_uri_scheme_as_secure(sm, "app");
     webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme_request,(gpointer)(con->dist_dir ? con->dist_dir : "./dist"), NULL);
 
-    GtkWidget *webview = webkit_web_view_new();
+    const char *app_id = (con->app_id && *con->app_id) ? con->app_id : "com.vyom.app";
+    char *data_dir  = g_build_filename(g_get_user_data_dir(), app_id, "webview", NULL);
+    char *cache_dir = g_build_filename(g_get_user_cache_dir(), app_id, "webview", NULL);
+    WebKitNetworkSession *session = webkit_network_session_new(data_dir, cache_dir);
+    g_free(data_dir);
+    g_free(cache_dir);
+
+    GtkWidget *webview = GTK_WIDGET(g_object_new(
+        WEBKIT_TYPE_WEB_VIEW,
+        "network-session", session,
+        NULL
+    ));
+    g_object_unref(session);
     g_active_webview = webview;
     g_signal_connect(webview, "load-changed", G_CALLBACK(on_load_changed), NULL);
     gtk_widget_set_hexpand(webview, TRUE);
