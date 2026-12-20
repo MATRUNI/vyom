@@ -59,4 +59,6 @@ void vyom_config_load(app_config_t *config, const char *path);
 
 bool vyom_config_load_embedded(app_config_t *config);
 
+bool is_valid_app_id(const char *val);
+
 #endif

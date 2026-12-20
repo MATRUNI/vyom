@@ -36,16 +36,33 @@ static void build_cmdline_w(const char *const *argv, wchar_t *out, size_t max_ch
         int wlen = MultiByteToWideChar(CP_UTF8, 0, argv[i], -1, arg_w, 1024);
         if (wlen <= 0) continue;
 
-        bool needs_quote = (wcschr(arg_w, L' ') != NULL || wcschr(arg_w, L'\t') != NULL || arg_w[0] == L'\0');
-        if (needs_quote && pos + 1 < max_chars) out[pos++] = L'"';
-
-        for (int j = 0; arg_w[j] && pos + 3 < max_chars; j++)
+        bool needs_quote = (wcschr(arg_w, L' ') != NULL || wcschr(arg_w, L'\t') != NULL ||
+                            wcschr(arg_w, L'"') != NULL || arg_w[0] == L'\0');
+        if (!needs_quote)
         {
-            if (arg_w[j] == L'"') out[pos++] = L'\\';
-            out[pos++] = arg_w[j];
+            for (int j = 0; arg_w[j] && pos + 2 < max_chars; j++)
+                out[pos++] = arg_w[j];
+            continue;
         }
 
-        if (needs_quote && pos + 1 < max_chars) out[pos++] = L'"';
+        if (pos + 1 < max_chars) out[pos++] = L'"';
+        for (int j = 0; arg_w[j] && pos + 4 < max_chars; j++)
+        {
+            int bs = 0;
+            while (arg_w[j] == L'\\') { bs++; j++; }
+
+            if (arg_w[j] == L'\0') {
+                while (bs-- > 0 && pos + 2 < max_chars) { out[pos++] = L'\\'; out[pos++] = L'\\'; }
+                break;
+            } else if (arg_w[j] == L'"') {
+                while (bs-- > 0 && pos + 2 < max_chars) { out[pos++] = L'\\'; out[pos++] = L'\\'; }
+                if (pos + 2 < max_chars) { out[pos++] = L'\\'; out[pos++] = L'"'; }
+            } else {
+                while (bs-- > 0 && pos + 1 < max_chars) out[pos++] = L'\\';
+                if (pos + 1 < max_chars) out[pos++] = arg_w[j];
+            }
+        }
+        if (pos + 1 < max_chars) out[pos++] = L'"';
     }
     out[pos] = L'\0';
 }

@@ -30,7 +30,7 @@ int main(int argc, char *argv[])
     webview_config_t web_cfg = {
         .url = "app://localhost/",
         .developer_extras = false,
-        .disable_web_security = true,
+        .disable_web_security = false,
         .javascript_enabled = true,
         .auto_load_images = true,
         .enable_local_storage = true,

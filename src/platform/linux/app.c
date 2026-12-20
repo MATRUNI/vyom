@@ -16,8 +16,14 @@ static void on_uri_scheme_request(WebKitURISchemeRequest *request, gpointer user
     const char *path = webkit_uri_scheme_request_get_path(request); // e.g. "/assets/main.js"
     if (!path || strcmp(path, "/") == 0 || *path == '\0')
         path = "/index.html";
-
-    char full_path[256];
+    if (strstr(path, "..") != NULL)
+    {
+        GError *err = g_error_new(G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED, "Forbidden");
+        webkit_uri_scheme_request_finish_error(request, err);
+        g_error_free(err);
+        return;
+    }
+    char full_path[1024];
     snprintf(full_path, sizeof(full_path), "%s%s", root_dir, path);
 
     GFile *file = g_file_new_for_path(full_path);
@@ -103,6 +109,7 @@ static void on_load_changed(WebKitWebView *webview, WebKitLoadEvent load_event, 
     if (load_event == WEBKIT_LOAD_STARTED)
         process_cleanup_all();
 }
+
 static gboolean disable_context_menu(WebKitWebView *webview, WebKitContextMenu *context_menu, GdkEvent *event, gpointer user_data)
 {
     (void)webview;

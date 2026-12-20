@@ -144,7 +144,7 @@ static void add_watch_dir(fs_watcher_t *w, const char *dir_path)
             snprintf(sub_dir, sizeof(sub_dir), "%s/%s", dir_path, entry->d_name);
 
             struct stat st;
-            if (stat(sub_dir, &st) == 0 && S_ISDIR(st.st_mode))
+            if (lstat(sub_dir, &st) == 0 && S_ISDIR(st.st_mode))
                 add_watch_dir(w, sub_dir);
         }
         closedir(dir);

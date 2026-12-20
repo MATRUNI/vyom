@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #ifdef _WIN32
   #include <windows.h>
 #elif defined(__APPLE__)
@@ -74,6 +75,22 @@ static char *trim(char *s)
     return start;
 }
 
+bool is_valid_app_id(const char *val)
+{
+    if (val == NULL || *val == '\0' || val[0]=='.')
+        return false;
+
+    for (const unsigned char *p = (const unsigned char *)val; *p; p++) {
+        if (!isalnum(*p) && *p != '.' && *p != '_' && *p != '-')
+            return false;
+
+        if (*p == '.' && p[1] == '.')
+            return false;
+    }
+
+    return true;
+}
+
 void make_changes(char *key, char *val, app_config_t *config)
 {
     if (!key || !val || !config)
@@ -83,8 +100,11 @@ void make_changes(char *key, char *val, app_config_t *config)
     {
         case HASH_CFG_APP_NAME: {
             static char app_name[256];
-            copy_str(app_name, sizeof(app_name), val);
-            config->app_name = app_name;
+            if(is_valid_app_id(val))
+            {
+                copy_str(app_name, sizeof(app_name), val);
+                config->app_name = app_name;
+            }
             break;
         }
 
@@ -282,7 +302,7 @@ void vyom_config_load(app_config_t *config, const char *path)
     if(path==NULL) return;
     FILE *config_file = fopen(path,"r");
     if(config_file==NULL) return;
-    char line[256];
+    char line[4096];
     while (fgets(line,sizeof(line),config_file)!=NULL)
     {
         parse_line(line,config);
@@ -336,7 +356,7 @@ bool vyom_config_load_embedded(app_config_t *config)
     char *p = buf;
     while (*p) 
     {
-        char line[256];
+        char line[4096];
         size_t i = 0;
 
         while (*p && *p != '\n') 

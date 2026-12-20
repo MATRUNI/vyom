@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 #include "internal.h"
 #include "fs.h"
 #include <stdio.h>
@@ -63,7 +64,7 @@ void add_watch_dir(fs_watcher_t *w, const char *dir_path)
 
             struct stat st;
 
-            if (stat(sub_dir, &st) == 0 && S_ISDIR(st.st_mode)) add_watch_dir(w, sub_dir);
+            if (lstat(sub_dir, &st) == 0 && S_ISDIR(st.st_mode)) add_watch_dir(w, sub_dir);
         }
         closedir(dir);
     }
