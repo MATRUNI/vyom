@@ -1,6 +1,7 @@
 #include "process.h"
 #include "json_util.h"
 #include "hash.h"
+#include "scope.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -179,6 +180,7 @@ void handle_process_exec(const char *args, ipc_reply_t *reply)
         ipc_reply_error(reply, "Missing 'cmd' argument");
         return;
     }
+    if (!scope_allow_process(cmd)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
 
     uint64_t timeout = json_get_uint64(args, "timeout", 5000);
     if (timeout == 0 || timeout > 30000) timeout = 30000;
@@ -231,6 +233,7 @@ void handle_process_spawn(const char *args, ipc_reply_t *reply)
         ipc_reply_error(reply, "Missing 'cmd' argument");
         return;
     }
+    if (!scope_allow_process(cmd)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
 
     if(g_active_count>=MAX_ACTIVE_PROCS)
     {

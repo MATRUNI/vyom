@@ -6,6 +6,7 @@
 #include "hash.h"
 #include "crypto.h"
 #include "vault.h"
+#include "scope.h"
 #include "json_util.h"
 #include "registry.h"
 #include "platform.h"
@@ -159,6 +160,10 @@ TEST(test_json_util) {
 }
 
 TEST(test_process_exec_and_spawn_table) {
+    permissions_config_t perm = { .process = true, .process_allow = "echo, ping" };
+    app_config_t cfg = { .app_id = "com.vyom.test", .permissions = &perm };
+    scope_init(&cfg);
+
     ipc_reply_t r;
 
     // 1. Test exec + JSON_ESC_LUT escaping + arena args
@@ -213,9 +218,13 @@ TEST(test_process_exec_and_spawn_table) {
     g_killed_count = 0;
     process_cleanup_all();
     assert(g_killed_count == 16);
+    scope_shutdown();
 }
 
 TEST(test_fs_roundtrip) {
+    scope_init(NULL);
+    scope_grant_dialog_path("vyom_unit_test.txt", true, false);
+
     ipc_reply_t r;
     lookup_command("vyom:fs:write_text")("{\"path\":\"vyom_unit_test.txt\",\"content\":\"abc123\"}", &r);
     assert(!r.is_error);
@@ -226,6 +235,7 @@ TEST(test_fs_roundtrip) {
 
     lookup_command("vyom:fs:remove")("{\"path\":\"vyom_unit_test.txt\"}", &r);
     assert(!r.is_error);
+    scope_shutdown();
 }
 
 TEST(test_crypto_aead) {
@@ -280,6 +290,47 @@ TEST(test_vault_roundtrip) {
     remove("vault.vyom");
 }
 
+TEST(test_scope_permissions) {
+    permissions_config_t perm = { .fs_allow = "*", .process = true, .process_allow = "git, echo" };
+    app_config_t cfg = { .app_id = "com.vyom.test", .permissions = &perm };
+    scope_init(&cfg);
+
+    // 1. Hard-blocked internal files even with fs_allow = "*" (including trailing slash)
+    assert(!scope_allow_fs("vault.vyom", false));
+    assert(!scope_allow_fs("vault.vyom/", false));
+    assert(!scope_allow_fs("vault.vyom.tmp", true));
+    assert(!scope_allow_fs("vyom.conf", false));
+    assert(!scope_allow_fs("vyom.conf/", false));
+    assert(!scope_allow_fs("/etc/passwd/../shadow", false)); // ".." rejected
+
+    // 2. Process allowlist (rejects non-system path spoof /tmp/evil/git)
+    assert(scope_allow_process("echo"));
+    assert(scope_allow_process("/usr/bin/git"));
+    assert(!scope_allow_process("/usr/bin/../../tmp/evil/git"));
+    assert(!scope_allow_process("/tmp/evil/git"));
+    assert(!scope_allow_process("bash"));
+    scope_shutdown();
+
+    // 3. Whitespace-only process.allow denies everything; fs_allow = "/" matches children
+    permissions_config_t root_perm = { .fs_allow = "/", .process = true, .process_allow = "   " };
+    app_config_t root_cfg = { .app_id = "com.vyom.test", .permissions = &root_perm };
+    scope_init(&root_cfg);
+    assert(scope_allow_fs("/etc/hosts", false));
+    assert(!scope_allow_process("echo"));
+    scope_shutdown();
+
+    // 4. Default locked-down mode + Dialog Auto-Grant (RO vs RW, file vs dir)
+    scope_init(NULL);
+    assert(!scope_allow_process("echo"));
+    assert(!scope_allow_fs("vyom_ro_test.txt", false));
+
+    scope_grant_dialog_path("vyom_ro_test.txt", false, false);
+    assert(scope_allow_fs("vyom_ro_test.txt", false));
+    assert(!scope_allow_fs("vyom_ro_test.txt", true));
+    assert(!scope_allow_fs("vyom_ro_test.txt/child", false)); // file grant doesn't grant subtree
+    scope_shutdown();
+}
+
 int main(void) {
     printf("=== Vyom C11 Engine Unit Tests ===\n");
     RUN(test_registry_commands);
@@ -288,6 +339,7 @@ int main(void) {
     RUN(test_fs_roundtrip);
     RUN(test_crypto_aead);
     RUN(test_vault_roundtrip);
+    RUN(test_scope_permissions);
     printf("=== ALL TESTS PASSED (0 Leaks / 0 UB) ===\n");
     return 0;
 }

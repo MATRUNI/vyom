@@ -134,6 +134,12 @@ char* platform_path_get_special(const char *name)
         path = g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS);
     else if (g_ascii_strcasecmp(name, "downloads") == 0)
         path = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
+    else if (g_ascii_strcasecmp(name, "pictures") == 0)
+        path = g_get_user_special_dir(G_USER_DIRECTORY_PICTURES);
+    else if (g_ascii_strcasecmp(name, "videos") == 0)
+        path = g_get_user_special_dir(G_USER_DIRECTORY_VIDEOS);
+    else if (g_ascii_strcasecmp(name, "music") == 0)
+        path = g_get_user_special_dir(G_USER_DIRECTORY_MUSIC);
     else if (g_ascii_strcasecmp(name, "temp") == 0 || g_ascii_strcasecmp(name, "tmp") == 0)
         path = g_get_tmp_dir();
 

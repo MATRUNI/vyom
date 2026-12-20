@@ -43,6 +43,21 @@ char* platform_path_get_special(const char *name)
             dir = NSDownloadsDirectory;
             found = YES;
         }
+        else if ([key caseInsensitiveCompare:@"pictures"] == NSOrderedSame)
+        {
+            dir = NSPicturesDirectory;
+            found = YES;
+        }
+        else if ([key caseInsensitiveCompare:@"videos"] == NSOrderedSame)
+        {
+            dir = NSMoviesDirectory;
+            found = YES;
+        }
+        else if ([key caseInsensitiveCompare:@"music"] == NSOrderedSame)
+        {
+            dir = NSMusicDirectory;
+            found = YES;
+        }
 
         if (found)
         {

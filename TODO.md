@@ -191,7 +191,7 @@ This document tracks all completed milestones and outlines the comprehensive roa
 - [x] **External Links (`shell.openExternal` & `target="_blank"`)**: Open external URLs in the OS default browser (`g_app_info_launch_default_for_uri` / `ShellExecuteW` / `NSWorkspace` / `Intent.ACTION_VIEW`).
 - [x] **Linux SPA Reload Fallback**: Ensure `linux/app.c` falls back to `index.html` on unknown `app://localhost/<route>` paths (matching Windows/macOS/Android).
 - [x] **Vyom Kavach / Vault (`window.vyom.vault`)**: OS-backed encrypted secrets (`CredWriteW`/`CredReadW` Win32, `libsecret` Linux, `Keychain` macOS, `AndroidKeyStore` Android).
-- [ ] **Vyom Scope (`permissions.*` in `vyom.conf`)**: Command & path sandbox (`permissions.fs_scope`, `permissions.process`) enforced at `wyhash32` dispatch.
+- [x] **Vyom Scope (`permissions.*` in `vyom.conf`)**: Command & path sandbox (`permissions.fs.*`, `permissions.process`, Dialog Auto-Grant) enforced at C dispatch.
 - [ ] **Auto-Updater (`vyom.updater`)**: Manifest/GitHub Release update check & OTA bundle support (desktop + mobile).
 - [ ] Publish prebuilt binaries + npm `vyom` package (`postinstall` / `v0.1.0` GitHub Release) once all OSes are battle-tested.
 

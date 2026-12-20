@@ -44,10 +44,15 @@ export default function FsExplorer() {
   const [renameValue, setRenameValue] = useState("");
 
   const resolveSandboxDir = async () => {
-    if (/Android/i.test(navigator.userAgent) && window.vyom?.path?.getSpecial) {
+    if (window.vyom?.path?.getSpecial) {
       try {
-        const appData = await window.vyom.path.getSpecial("appData");
-        if (appData) return `${appData}/sandbox`;
+        if (/Android/i.test(navigator.userAgent)) {
+          const appData = await window.vyom.path.getSpecial("appData");
+          if (appData) return `${appData}/com.vyom.app/sandbox`;
+        } else {
+          const localAppData = await window.vyom.path.getSpecial("localAppData") || await window.vyom.path.getSpecial("appData");
+          if (localAppData) return `${localAppData}/com.vyom.app/sandbox`;
+        }
       } catch (err) {
         console.error("[sandbox path]", err);
       }
@@ -58,6 +63,11 @@ export default function FsExplorer() {
   const initSandbox = async (dir) => {
     try {
       if (window.vyom?.fs) {
+        const parent = dir.replace(/\/[^/]+$/, "");
+        if (parent && parent !== dir) {
+          const pInfo = await window.vyom.fs.fileInfo(parent);
+          if (!pInfo?.exists) await window.vyom.fs.createDir(parent);
+        }
         const info = await window.vyom.fs.fileInfo(dir);
         if (!info?.exists) {
           await window.vyom.fs.createDir(dir);

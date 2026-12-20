@@ -203,6 +203,18 @@ char* platform_path_get_special(const char *name)
     {
         if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, buf))) return _strdup(buf);
     }
+    else if (_stricmp(name, "pictures") == 0)
+    {
+        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_MYPICTURES, NULL, 0, buf))) return _strdup(buf);
+    }
+    else if (_stricmp(name, "videos") == 0)
+    {
+        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_MYVIDEO, NULL, 0, buf))) return _strdup(buf);
+    }
+    else if (_stricmp(name, "music") == 0)
+    {
+        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_MYMUSIC, NULL, 0, buf))) return _strdup(buf);
+    }
     else if (_stricmp(name, "temp") == 0 || _stricmp(name, "tmp") == 0)
     {
         if (GetTempPathA(sizeof(buf), buf))

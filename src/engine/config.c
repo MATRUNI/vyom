@@ -38,6 +38,18 @@
 #define HASH_CFG_WEBVIEW_ENABLE_LOCAL_STORAGE   0x5978bd76u // wyhash32("webview.enable_local_storage")
 #define HASH_CFG_WEBVIEW_ENABLE_CONTEXT_MENU    0x9e52ffccu // wyhash32("webview.enable_context_menu")
 
+#define HASH_CFG_PERM_FS_DOCUMENTS              0xeff99781u // wyhash32("permissions.fs.documents")
+#define HASH_CFG_PERM_FS_DOWNLOADS              0xce4c90bcu // wyhash32("permissions.fs.downloads")
+#define HASH_CFG_PERM_FS_DESKTOP                0x9299b802u // wyhash32("permissions.fs.desktop")
+#define HASH_CFG_PERM_FS_PICTURES               0xf3ce6156u // wyhash32("permissions.fs.pictures")
+#define HASH_CFG_PERM_FS_VIDEOS                 0x309b4d6bu // wyhash32("permissions.fs.videos")
+#define HASH_CFG_PERM_FS_MUSIC                  0x014084e7u // wyhash32("permissions.fs.music")
+#define HASH_CFG_PERM_FS_TEMP                   0x5edb3e2eu // wyhash32("permissions.fs.temp")
+#define HASH_CFG_PERM_FS_HOME                   0x1ee2b642u // wyhash32("permissions.fs.home")
+#define HASH_CFG_PERM_FS_ALLOW                  0xab874717u // wyhash32("permissions.fs.allow")
+#define HASH_CFG_PERM_PROCESS                   0x8ea3962bu // wyhash32("permissions.process")
+#define HASH_CFG_PERM_PROCESS_ALLOW             0x72423fd3u // wyhash32("permissions.process.allow")
+
 static int copy_str(char *dst, size_t cap, const char *src)
 {
     if (dst == NULL || src == NULL || cap == 0)
@@ -91,6 +103,16 @@ bool is_valid_app_id(const char *val)
     return true;
 }
 
+static scope_perm_t parse_scope_perm(const char *val)
+{
+    if (!val) return SCOPE_DENY;
+    if (strcmp(val, "true") == 0 || strcmp(val, "rw") == 0 || strcmp(val, "readwrite") == 0)
+        return SCOPE_READWRITE;
+    if (strcmp(val, "ro") == 0 || strcmp(val, "readonly") == 0)
+        return SCOPE_READONLY;
+    return SCOPE_DENY;
+}
+
 void make_changes(char *key, char *val, app_config_t *config)
 {
     if (!key || !val || !config)
@@ -100,18 +122,17 @@ void make_changes(char *key, char *val, app_config_t *config)
     {
         case HASH_CFG_APP_NAME: {
             static char app_name[256];
-            if(is_valid_app_id(val))
-            {
-                copy_str(app_name, sizeof(app_name), val);
-                config->app_name = app_name;
-            }
+            copy_str(app_name, sizeof(app_name), val);
+            config->app_name = app_name;
             break;
         }
 
         case HASH_CFG_APP_ID: {
             static char app_id[256];
-            copy_str(app_id, sizeof(app_id), val);
-            config->app_id = app_id;
+            if (is_valid_app_id(val)) {
+                copy_str(app_id, sizeof(app_id), val);
+                config->app_id = app_id;
+            }
             break;
         }
 
@@ -260,6 +281,56 @@ void make_changes(char *key, char *val, app_config_t *config)
                 config->webview->enable_context_menu = !strcmp(val, "true") || !strcmp(val, "1");
             break;
 
+        case HASH_CFG_PERM_FS_DOCUMENTS:
+            if (config->permissions) config->permissions->fs_documents = parse_scope_perm(val);
+            break;
+
+        case HASH_CFG_PERM_FS_DOWNLOADS:
+            if (config->permissions) config->permissions->fs_downloads = parse_scope_perm(val);
+            break;
+
+        case HASH_CFG_PERM_FS_DESKTOP:
+            if (config->permissions) config->permissions->fs_desktop = parse_scope_perm(val);
+            break;
+
+        case HASH_CFG_PERM_FS_PICTURES:
+            if (config->permissions) config->permissions->fs_pictures = parse_scope_perm(val);
+            break;
+
+        case HASH_CFG_PERM_FS_VIDEOS:
+            if (config->permissions) config->permissions->fs_videos = parse_scope_perm(val);
+            break;
+
+        case HASH_CFG_PERM_FS_MUSIC:
+            if (config->permissions) config->permissions->fs_music = parse_scope_perm(val);
+            break;
+
+        case HASH_CFG_PERM_FS_TEMP:
+            if (config->permissions) config->permissions->fs_temp = parse_scope_perm(val);
+            break;
+
+        case HASH_CFG_PERM_FS_HOME:
+            if (config->permissions) config->permissions->fs_home = parse_scope_perm(val);
+            break;
+
+        case HASH_CFG_PERM_FS_ALLOW: {
+            static char fs_allow[2048];
+            copy_str(fs_allow, sizeof(fs_allow), val);
+            if (config->permissions) config->permissions->fs_allow = fs_allow;
+            break;
+        }
+
+        case HASH_CFG_PERM_PROCESS:
+            if (config->permissions) config->permissions->process = (strcmp(val, "true") == 0);
+            break;
+
+        case HASH_CFG_PERM_PROCESS_ALLOW: {
+            static char proc_allow[1024];
+            copy_str(proc_allow, sizeof(proc_allow), val);
+            if (config->permissions) config->permissions->process_allow = proc_allow;
+            break;
+        }
+        
         default:
             break;
     }

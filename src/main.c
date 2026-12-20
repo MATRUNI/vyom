@@ -37,12 +37,15 @@ int main(int argc, char *argv[])
         .enable_context_menu = true,
     };
 
+    permissions_config_t perm_cfg = {0};
+
     app_config_t config = {
         .window = &win_cfg,
         .webview = &web_cfg,
         .app_id = "com.vyom.app",
         .dist_dir = "./dist",
-        .app_name = "Vyom"
+        .app_name = "Vyom",
+        .permissions = &perm_cfg
     };
     app_bind_command("trigger_alert", handle_test_emit);
     if (!vyom_config_load_embedded(&config))

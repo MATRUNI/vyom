@@ -9,6 +9,7 @@
 #include "clipboard.h"
 #include "json_util.h"
 #include "vault.h"
+#include "scope.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -95,8 +96,9 @@ void app_bind_command(const char *name, app_command_fn handler)
     }
 }
 
-static void reply_with_path(ipc_reply_t *reply, char *path) {
+static void reply_with_path(ipc_reply_t *reply, char *path, bool allow_write, bool is_dir) {
     if (path) {
+        scope_grant_dialog_path(path, allow_write, is_dir);
         char json[1024];
         snprintf(json, sizeof(json), "{\"canceled\": false, \"path\": \"%s\"}", path);
         for (char *p = json; *p; p++) {
@@ -112,7 +114,7 @@ static void reply_with_path(ipc_reply_t *reply, char *path) {
 // Now both handlers become 2 lines!
 static void handle_dialog_open_file(const char *args, ipc_reply_t *reply) {
     (void)args;
-    reply_with_path(reply, platform_dialog_open_file("Select File", NULL));
+    reply_with_path(reply, platform_dialog_open_file("Select File", NULL), false, false);
 }
 
 static void handle_dialog_save_file(const char *args, ipc_reply_t *reply) 
@@ -138,14 +140,14 @@ static void handle_dialog_save_file(const char *args, ipc_reply_t *reply)
             }
         }
     }
-    reply_with_path(reply, platform_dialog_save_file("Save File", NULL, default_name));
+    reply_with_path(reply, platform_dialog_save_file("Save File", NULL, default_name), true, false);
 }
 
 static void handle_dialog_open_directory(const char *args, ipc_reply_t *reply) 
 {
     char title[128] = "Select Folder";
     json_get_string(args, "title", title, sizeof(title));
-    reply_with_path(reply, platform_dialog_open_directory(title));
+    reply_with_path(reply, platform_dialog_open_directory(title), false, true);
 }
 
 static void handle_dialog_message(const char *args, ipc_reply_t *reply) 

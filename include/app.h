@@ -42,10 +42,31 @@ typedef struct {
     bool enable_context_menu;
 } webview_config_t;
 
+typedef enum {
+    SCOPE_DENY = 0,
+    SCOPE_READONLY = 1,
+    SCOPE_READWRITE = 2
+} scope_perm_t;
+
+typedef struct {
+    scope_perm_t fs_documents;
+    scope_perm_t fs_downloads;
+    scope_perm_t fs_desktop;
+    scope_perm_t fs_pictures;
+    scope_perm_t fs_videos;
+    scope_perm_t fs_music;
+    scope_perm_t fs_temp;
+    scope_perm_t fs_home;
+    const char  *fs_allow;
+
+    bool         process;
+    const char  *process_allow;
+} permissions_config_t;
 
 typedef struct {
     window_config_t *window;
     webview_config_t *webview;
+    permissions_config_t *permissions;
     const char *dist_dir;
     const char *app_name;
     const char *app_id;

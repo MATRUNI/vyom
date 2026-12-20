@@ -5,6 +5,7 @@
 #include "platform.h"
 #include "fs.h"
 #include "json_util.h"
+#include "scope.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -38,6 +39,7 @@ void handle_fs_file_info(const char *args, ipc_reply_t *reply)
         ipc_reply_error(reply, "Missing 'path' argument");
         return;
     }
+    if (!scope_allow_fs(path, false)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
 
     vyom_stat_struct st;
     if (vyom_stat(path, &st) == 0) 
@@ -64,6 +66,7 @@ void handle_fs_read_chunk(const char *args, ipc_reply_t *reply)
         ipc_reply_error(reply, "Missing 'path' argument");
         return;
     }
+    if (!scope_allow_fs(path, false)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
 
     uint64_t offset = json_get_uint64(args, "offset", 0);
     uint64_t length = json_get_uint64(args, "length", 65536);
@@ -135,6 +138,7 @@ void handle_fs_write_text(const char *args, ipc_reply_t *reply)
         ipc_reply_error(reply, "Missing 'path' argument");
         return;
     }
+    if (!scope_allow_fs(path, true)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
 
     bool append = json_get_bool(args, "append", false);
 
@@ -178,6 +182,7 @@ void handle_fs_read_dir(const char *args, ipc_reply_t *reply)
         ipc_reply_error(reply, "Missing 'path' argument");
         return;
     }
+    if (!scope_allow_fs(path, false)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
 
     uint64_t offset = json_get_uint64(args, "offset", 0);
     uint64_t limit  = json_get_uint64(args, "limit", 500);
@@ -260,6 +265,7 @@ static void handle_path_op(const char *args, ipc_reply_t *reply, const char *err
         ipc_reply_error(reply, "Missing 'path' argument");
         return;
     }
+    if (!scope_allow_fs(path, true)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
 
     if (op(path) == 0) {
         ipc_reply_send(reply, "{\"success\": true}");
@@ -318,6 +324,7 @@ void handle_fs_rename(const char *args, ipc_reply_t *reply)
         ipc_reply_error(reply, "Missing 'to' argument");
         return;
     }
+    if (!scope_allow_fs(from, true) || !scope_allow_fs(to, true)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
 
 #if defined(_WIN32)
     // MoveFileExA with MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED
@@ -355,6 +362,7 @@ void handle_fs_watch(const char *args, ipc_reply_t *reply)
         ipc_reply_error(reply,"Missing 'path' argument.");
         return;
     }
+    if (!scope_allow_fs(path, false)) { ipc_reply_error(reply, "Permission denied by Vyom Scope"); return; }
     bool recursive = json_get_bool(args,"recursive", true);
     int watch_id = platform_fs_watch(path,recursive);
     if(watch_id<=0)
