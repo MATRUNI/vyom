@@ -70,6 +70,9 @@ typedef struct {
     const char *dist_dir;
     const char *app_name;
     const char *app_id;
+    bool        single_instance;
+    const char *protocol;
+
 } app_config_t;
 
 int app_run(const app_config_t *config, int argc, char *argv[]);

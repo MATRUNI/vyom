@@ -134,13 +134,17 @@ export default function DocsViewer() {
         let filePath = "docs/API.md";
         let existsOnDisk = false;
         if (window.vyom?.fs?.fileInfo) {
-          const info = await window.vyom.fs.fileInfo(filePath);
-          if (info?.exists) {
-            existsOnDisk = true;
-          } else {
-            filePath = "../docs/API.md";
-            const parentInfo = await window.vyom.fs.fileInfo(filePath);
-            existsOnDisk = Boolean(parentInfo?.exists);
+          try {
+            const info = await window.vyom.fs.fileInfo(filePath);
+            if (info?.exists) {
+              existsOnDisk = true;
+            } else {
+              filePath = "../docs/API.md";
+              const parentInfo = await window.vyom.fs.fileInfo(filePath);
+              existsOnDisk = Boolean(parentInfo?.exists);
+            }
+          } catch {
+            existsOnDisk = false;
           }
         }
 

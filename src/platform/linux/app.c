@@ -1,5 +1,7 @@
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include <sys/stat.h>
 #include "internal.h"
 #include "bridge.h"
@@ -9,6 +11,18 @@
 
 GtkWidget *g_active_webview = NULL;
 GtkWidget *g_active_window = NULL;
+
+static char g_pending_deep_link[1024] = {0};
+
+static void emit_url_event(const char *event, const char *url)
+{
+    if (!url || !*url) return;
+    char *esc = g_strescape(url, NULL);
+    char *json = g_strdup_printf("{\"url\":\"%s\"}", esc ? esc : "");
+    app_emit(event, json);
+    g_free(esc);
+    g_free(json);
+}
 
 static void on_uri_scheme_request(WebKitURISchemeRequest *request, gpointer user_data)
 {
@@ -108,6 +122,11 @@ static void on_load_changed(WebKitWebView *webview, WebKitLoadEvent load_event, 
     (void)webview; (void)user_data;
     if (load_event == WEBKIT_LOAD_STARTED)
         process_cleanup_all();
+    if (load_event == WEBKIT_LOAD_FINISHED && g_pending_deep_link[0]) 
+    {
+        emit_url_event("app:deep-link", g_pending_deep_link);
+        g_pending_deep_link[0] = '\0';
+    }
 }
 
 static gboolean disable_context_menu(WebKitWebView *webview, WebKitContextMenu *context_menu, GdkEvent *event, gpointer user_data)
@@ -271,16 +290,111 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
     gtk_window_present(GTK_WINDOW(window));
 }
 
+static gint on_command_line(GApplication *app, GApplicationCommandLine *cmdline, gpointer user_data)
+{
+    const app_config_t *con = (const app_config_t *)user_data;
+    gint n_args = 0;
+    gchar **args = g_application_command_line_get_arguments(cmdline, &n_args);
+
+    const char *deep_link = NULL;
+    if (con && con->protocol && n_args > 1) 
+    {
+        size_t plen = strlen(con->protocol);
+        for (int i = 1; i < n_args; i++) 
+        {
+            if (strncmp(args[i], con->protocol, plen) == 0 && strncmp(args[i] + plen, "://", 3) == 0) 
+            {
+                deep_link = args[i];
+                break;
+            }
+        }
+    }
+
+    if (g_active_window) 
+    {
+        gtk_window_present(GTK_WINDOW(g_active_window));
+        const char *arg1 = (n_args > 1) ? args[1] : "";
+        char *esc = g_strescape(arg1, NULL);
+        char *json = g_strdup_printf("{\"args\":[\"%s\"]}", esc ? esc : "");
+        app_emit("app:second-instance", json);
+        g_free(esc);
+        g_free(json);
+        if (deep_link) emit_url_event("app:deep-link", deep_link);
+    } else 
+    {
+        if (deep_link) snprintf(g_pending_deep_link, sizeof(g_pending_deep_link), "%s", deep_link);
+        g_application_activate(app);
+    }
+
+    g_strfreev(args);
+    return 0;
+}
+
+static void register_linux_protocol(const app_config_t *config)
+{
+    if (!config || !config->protocol || !*config->protocol) return;
+
+    char exe[1024] = {0};
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (n <= 0) return;
+    exe[n] = '\0';
+
+    const char *app_id = (config->app_id && *config->app_id) ? config->app_id : "com.vyom.app";
+    const char *name   = (config->app_name && *config->app_name) ? config->app_name : "Vyom";
+
+    char *apps_dir = g_build_filename(g_get_user_data_dir(), "applications", NULL);
+    g_mkdir_with_parents(apps_dir, 0755);
+
+    char desktop_name[300];
+    snprintf(desktop_name, sizeof(desktop_name), "%s.desktop", app_id);
+    char *desktop_path = g_build_filename(apps_dir, desktop_name, NULL);
+
+    char cwd[1024] = {0};
+    if (!getcwd(cwd, sizeof(cwd))) cwd[0] = '\0';
+
+    FILE *fp = fopen(desktop_path, "w");
+    if (fp) {
+        fprintf(fp,
+            "[Desktop Entry]\n"
+            "Type=Application\n"
+            "Name=%s\n"
+            "Exec=\"%s\" %%u\n"
+            "%s%s%s"
+            "MimeType=x-scheme-handler/%s;\n"
+            "NoDisplay=true\n",
+            name, exe,
+            cwd[0] ? "Path=" : "", cwd[0] ? cwd : "", cwd[0] ? "\n" : "",
+            config->protocol);
+        fclose(fp);
+
+        char *cmd = g_strdup_printf(
+            "sh -c 'xdg-mime default \"%s\" \"x-scheme-handler/%s\"; update-desktop-database \"%s\" >/dev/null 2>&1 || true'",
+            desktop_name, config->protocol, apps_dir);
+        g_spawn_command_line_async(cmd, NULL);
+        g_free(cmd);
+    }
+
+    g_free(desktop_path);
+    g_free(apps_dir);
+}
+
 int platform_app_run(const app_config_t *config, int argc, char *argv[])
 {
-    (void)argc;
-    (void)argv;
+    if (config && config->protocol && *config->protocol)
+        register_linux_protocol(config);
+    bool unique = (config && (config->single_instance || config->protocol));
     if (config && config->app_name)
         g_set_application_name(config->app_name);
-    GtkApplication *app = gtk_application_new(config->app_id ? config->app_id : "com.vyom.app", G_APPLICATION_NON_UNIQUE);
-    g_signal_connect(app, "activate", G_CALLBACK(activate_callback), (gpointer)config);
 
-    g_application_run(G_APPLICATION(app), 0, NULL);
+    GtkApplication *app = gtk_application_new(
+        (config && config->app_id) ? config->app_id : "com.vyom.app",
+        unique ? G_APPLICATION_HANDLES_COMMAND_LINE : G_APPLICATION_NON_UNIQUE
+    );
+    g_signal_connect(app, "activate", G_CALLBACK(activate_callback), (gpointer)config);
+    if (unique)
+        g_signal_connect(app, "command-line", G_CALLBACK(on_command_line), (gpointer)config);
+
+    g_application_run(G_APPLICATION(app), unique ? argc : 0, unique ? argv : NULL);
     g_object_unref(app);
     return 0;
 }

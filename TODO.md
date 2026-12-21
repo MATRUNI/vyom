@@ -142,13 +142,13 @@ This document tracks all completed milestones and outlines the comprehensive roa
 ## Phase 5: App Lifecycle & Enterprise Hardening 🛡️
 
 ### 5.1 Single-Instance Mutex Lock
-- [ ] **`app.singleInstanceLock(appId)`**: Prevent opening duplicate instances.
+- [x] **`app.singleInstanceLock(appId)`**: Prevent opening duplicate instances (`app.single_instance` via `GtkApplication` / Win32 Mutex / Cocoa / Android `singleTask`).
   - **Win32**: Named Mutex (`CreateMutexW`).
   - **Linux**: File lock (`flock`) on a lockfile in runtime directory.
   - **Focus Forwarding**: Focus the existing window when a second instance tries to launch.
 
 ### 5.2 Deep Linking & Custom URL Schemes
-- [ ] **`protocol.register(scheme)`**: Register custom schemes (e.g., `vyom://open?file=xyz` or `myapp://auth`).
+- [x] **`protocol.register(scheme)`**: Register custom schemes (`app.protocol` via `.desktop`+`xdg-mime` / `HKCU\Software\Classes` / `openURLs` / `onNewIntent` -> `app:deep-link`).
   - **Win32**: Registry key under `HKEY_CURRENT_USER\Software\Classes\<scheme>`.
   - **Linux**: `.desktop` file MIME association.
 

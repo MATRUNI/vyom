@@ -244,6 +244,17 @@ WKWebView *g_active_webview = nil;
     return nil;
 }
 
+- (void)application:(NSApplication *)application openURLs:(NSArray<NSURL *> *)urls {
+    (void)application;
+    for (NSURL *url in urls) {
+        if (!url.absoluteString) continue;
+        NSString *esc = [url.absoluteString stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
+        esc = [esc stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+        NSString *json = [NSString stringWithFormat:@"{\"url\":\"%@\"}", esc];
+        app_emit("app:deep-link", [json UTF8String]);
+    }
+}
+
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
     (void)sender;
     return YES;

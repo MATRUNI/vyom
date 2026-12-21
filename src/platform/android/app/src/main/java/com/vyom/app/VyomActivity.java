@@ -181,12 +181,33 @@ public class VyomActivity extends Activity
                         + "; (document.head || document.documentElement).appendChild(s); })();";
                     view.evaluateJavascript(cssJs, null);
                 }
+                Intent launch = getIntent();
+                if (launch != null && launch.getDataString() != null) {
+                    String deepUrl = launch.getDataString();
+                    launch.setData(null);
+                    view.evaluateJavascript(
+                        "window.vyom && window.vyom._emit('app:deep-link', { url: "
+                        + JSONObject.quote(deepUrl) + " });", null);
+                }
             }
         });
 
         setContentView(webView);
         if (fullscreen) webView.post(this::applyFullscreen);
         webView.loadUrl(startUrl);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getDataString() != null && webView != null) {
+            String deepUrl = intent.getDataString();
+            intent.setData(null);
+            webView.evaluateJavascript(
+                "window.vyom && window.vyom._emit('app:deep-link', { url: "
+                + JSONObject.quote(deepUrl) + " });", null);
+        }
     }
 
     @Override

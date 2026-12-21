@@ -299,6 +299,27 @@ static ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler EnvHandler = {
     .lpVtbl = &EnvHandlerVtbl
 };
 
+#define VYOM_COPYDATA_MAGIC 0x56594F4Du
+
+static void win32_emit_arg(const char *arg1)
+{
+    if (!arg1) arg1 = "";
+    char json[2048];
+    snprintf(json, sizeof(json), "{\"args\":[\"%s\"]}", arg1);
+    app_emit("app:second-instance", json);
+
+    if (g_config && g_config->protocol && *arg1)
+    {
+        size_t plen = strlen(g_config->protocol);
+        if (strncmp(arg1, g_config->protocol, plen) == 0 &&
+            strncmp(arg1 + plen, "://", 3) == 0)
+        {
+            snprintf(json, sizeof(json), "{\"url\":\"%s\"}", arg1);
+            app_emit("app:deep-link", json);
+        }
+    }
+}
+
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     if (win32_tray_handle_message(hwnd, uMsg, wParam, lParam))
@@ -309,6 +330,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         return 0;
     switch (uMsg)
     {
+        case WM_COPYDATA:
+        {
+            COPYDATASTRUCT *cds = (COPYDATASTRUCT *)lParam;
+            if (cds && cds->dwData == VYOM_COPYDATA_MAGIC)
+            {
+                if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+                SetForegroundWindow(hwnd);
+                win32_emit_arg((const char *)cds->lpData);
+                return TRUE;
+            }
+            break;
+        }
         case WM_DESTROY:
             win32_tray_cleanup();
             if (g_controller != NULL)
@@ -341,6 +374,40 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
+static void register_win32_protocol(const app_config_t *config, const wchar_t *title_w)
+{
+    if (!config || !config->protocol || !*config->protocol) return;
+
+    wchar_t exe_w[MAX_PATH] = {0};
+    if (GetModuleFileNameW(NULL, exe_w, MAX_PATH) == 0) return;
+
+    wchar_t proto_w[64] = {0};
+    MultiByteToWideChar(CP_UTF8, 0, config->protocol, -1, proto_w, 64);
+
+    wchar_t key_path[128];
+    _snwprintf(key_path, 128, L"Software\\Classes\\%ls", proto_w);
+
+    HKEY hKey = NULL;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, key_path, 0, NULL, 0, KEY_WRITE, NULL, &hKey, NULL) == ERROR_SUCCESS)
+    {
+        wchar_t desc[300];
+        _snwprintf(desc, 300, L"URL:%ls Protocol", title_w ? title_w : L"Vyom");
+        RegSetValueExW(hKey, NULL, 0, REG_SZ, (const BYTE *)desc, (DWORD)((wcslen(desc) + 1) * sizeof(wchar_t)));
+        RegSetValueExW(hKey, L"URL Protocol", 0, REG_SZ, (const BYTE *)L"", sizeof(wchar_t));
+        RegCloseKey(hKey);
+    }
+
+    wchar_t cmd_key[192];
+    _snwprintf(cmd_key, 192, L"Software\\Classes\\%ls\\shell\\open\\command", proto_w);
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, cmd_key, 0, NULL, 0, KEY_WRITE, NULL, &hKey, NULL) == ERROR_SUCCESS)
+    {
+        wchar_t cmd_val[MAX_PATH + 16];
+        _snwprintf(cmd_val, MAX_PATH + 16, L"\"%ls\" \"%%1\"", exe_w);
+        RegSetValueExW(hKey, NULL, 0, REG_SZ, (const BYTE *)cmd_val, (DWORD)((wcslen(cmd_val) + 1) * sizeof(wchar_t)));
+        RegCloseKey(hKey);
+    }
+}
+
 int platform_app_run(const app_config_t *config, int argc, char *argv[])
 {
     HINSTANCE hInstance = GetModuleHandle(NULL);
@@ -363,7 +430,37 @@ int platform_app_run(const app_config_t *config, int argc, char *argv[])
     if (title_src)
         MultiByteToWideChar(CP_UTF8, 0, title_src, -1, title_w, 256);
 
-    wc.lpszClassName = L"VyomWindow";
+    if (config && config->protocol && *config->protocol)
+        register_win32_protocol(config, title_w);
+
+    wchar_t class_w[280] = {0};
+    _snwprintf(class_w, 280, L"Vyom_%ls", app_id_w);
+
+    HANDLE hMutex = NULL;
+    if (config && (config->single_instance || config->protocol))
+    {
+        wchar_t mutex_w[280] = {0};
+        _snwprintf(mutex_w, 280, L"Local\\Vyom_%ls", app_id_w);
+        hMutex = CreateMutexW(NULL, TRUE, mutex_w);
+        if (hMutex && GetLastError() == ERROR_ALREADY_EXISTS)
+        {
+            HWND existing = FindWindowW(class_w, NULL);
+            if (existing)
+            {
+                const char *arg1 = (argc > 1 && argv[1]) ? argv[1] : "";
+                COPYDATASTRUCT cds = {
+                    .dwData = VYOM_COPYDATA_MAGIC,
+                    .cbData = (DWORD)(strlen(arg1) + 1),
+                    .lpData = (PVOID)arg1
+                };
+                SendMessageW(existing, WM_COPYDATA, (WPARAM)NULL, (LPARAM)&cds);
+            }
+            CloseHandle(hMutex);
+            return 0;
+        }
+    }
+
+    wc.lpszClassName = class_w;
     wc.lpfnWndProc = WndProc;
     wc.hIcon   = LoadIconW(hInstance, MAKEINTRESOURCEW(1));
     wc.hIconSm = LoadIconW(hInstance, MAKEINTRESOURCEW(1));
@@ -385,7 +482,7 @@ int platform_app_run(const app_config_t *config, int argc, char *argv[])
         y = (GetSystemMetrics(SM_CYSCREEN) - g_config->window->height) / 2;
     }
 
-    HWND hwnd = CreateWindowExW( 0, L"VyomWindow", title_w, style, x, y, config->window->width, config->window->height, NULL, NULL, hInstance, NULL);
+    HWND hwnd = CreateWindowExW( 0, class_w, title_w, style, x, y, config->window->width, config->window->height, NULL, NULL, hInstance, NULL);
     g_hwnd = hwnd;
 
     HMODULE hRuntime = find_and_load_webview2_runtime();
@@ -437,6 +534,7 @@ int platform_app_run(const app_config_t *config, int argc, char *argv[])
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    if (hMutex) CloseHandle(hMutex);
     return (int)msg.wParam;
 }
 

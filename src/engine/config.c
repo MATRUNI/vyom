@@ -49,6 +49,8 @@
 #define HASH_CFG_PERM_FS_ALLOW                  0xab874717u // wyhash32("permissions.fs.allow")
 #define HASH_CFG_PERM_PROCESS                   0x8ea3962bu // wyhash32("permissions.process")
 #define HASH_CFG_PERM_PROCESS_ALLOW             0x72423fd3u // wyhash32("permissions.process.allow")
+#define HASH_CFG_APP_SINGLE_INSTANCE 0x86d1c6b3u // wyhash32("app.single_instance")
+#define HASH_CFG_APP_PROTOCOL        0xd78edda8u // wyhash32("app.protocol")
 
 static int copy_str(char *dst, size_t cap, const char *src)
 {
@@ -120,14 +122,16 @@ void make_changes(char *key, char *val, app_config_t *config)
 
     switch (wyhash32(key))
     {
-        case HASH_CFG_APP_NAME: {
+        case HASH_CFG_APP_NAME: 
+        {
             static char app_name[256];
             copy_str(app_name, sizeof(app_name), val);
             config->app_name = app_name;
             break;
         }
 
-        case HASH_CFG_APP_ID: {
+        case HASH_CFG_APP_ID: 
+        {
             static char app_id[256];
             if (is_valid_app_id(val)) {
                 copy_str(app_id, sizeof(app_id), val);
@@ -136,14 +140,16 @@ void make_changes(char *key, char *val, app_config_t *config)
             break;
         }
 
-        case HASH_CFG_APP_DIST_DIR: {
+        case HASH_CFG_APP_DIST_DIR: 
+        {
             static char dist_dir[256];
             copy_str(dist_dir, sizeof(dist_dir), val);
             config->dist_dir = dist_dir;
             break;
         }
 
-        case HASH_CFG_WINDOW_TITLE: {
+        case HASH_CFG_WINDOW_TITLE: 
+        {
             if (!config->window) break;
             static char title[256];
             copy_str(title, sizeof(title), val);
@@ -191,7 +197,8 @@ void make_changes(char *key, char *val, app_config_t *config)
                 config->window->fullscreen = !strcmp(val, "true") || !strcmp(val, "1");
             break;
 
-        case HASH_CFG_WEBVIEW_URL: {
+        case HASH_CFG_WEBVIEW_URL: 
+        {
             if (!config->webview) break;
             static char url[256];
             copy_str(url, sizeof(url), val);
@@ -224,7 +231,8 @@ void make_changes(char *key, char *val, app_config_t *config)
                 config->window->center_window = !strcmp(val, "true") || !strcmp(val, "1");
             break;
 
-        case HASH_CFG_WINDOW_ICON_NAME: {
+        case HASH_CFG_WINDOW_ICON_NAME: 
+        {
             if (!config->window) break;
             static char icon_name[256];
             copy_str(icon_name, sizeof(icon_name), val);
@@ -232,7 +240,8 @@ void make_changes(char *key, char *val, app_config_t *config)
             break;
         }
 
-        case HASH_CFG_WEBVIEW_USER_AGENT: {
+        case HASH_CFG_WEBVIEW_USER_AGENT: 
+        {
             if (!config->webview) break;
             static char user_agent[256];
             copy_str(user_agent, sizeof(user_agent), val);
@@ -240,7 +249,8 @@ void make_changes(char *key, char *val, app_config_t *config)
             break;
         }
 
-        case HASH_CFG_WEBVIEW_CUSTOM_CSS: {
+        case HASH_CFG_WEBVIEW_CUSTOM_CSS: 
+        {
             if (!config->webview) break;
             static char custom_css[256];
             copy_str(custom_css, sizeof(custom_css), val);
@@ -248,7 +258,8 @@ void make_changes(char *key, char *val, app_config_t *config)
             break;
         }
 
-        case HASH_CFG_WEBVIEW_STARTUP_SCRIPT: {
+        case HASH_CFG_WEBVIEW_STARTUP_SCRIPT: 
+        {
             if (!config->webview) break;
             static char startup_script[256];
             copy_str(startup_script, sizeof(startup_script), val);
@@ -313,7 +324,8 @@ void make_changes(char *key, char *val, app_config_t *config)
             if (config->permissions) config->permissions->fs_home = parse_scope_perm(val);
             break;
 
-        case HASH_CFG_PERM_FS_ALLOW: {
+        case HASH_CFG_PERM_FS_ALLOW: 
+        {
             static char fs_allow[2048];
             copy_str(fs_allow, sizeof(fs_allow), val);
             if (config->permissions) config->permissions->fs_allow = fs_allow;
@@ -324,13 +336,32 @@ void make_changes(char *key, char *val, app_config_t *config)
             if (config->permissions) config->permissions->process = (strcmp(val, "true") == 0);
             break;
 
-        case HASH_CFG_PERM_PROCESS_ALLOW: {
+        case HASH_CFG_PERM_PROCESS_ALLOW: 
+        {
             static char proc_allow[1024];
             copy_str(proc_allow, sizeof(proc_allow), val);
             if (config->permissions) config->permissions->process_allow = proc_allow;
             break;
         }
-        
+        case HASH_CFG_APP_SINGLE_INSTANCE:
+            config->single_instance = (strcmp(val, "true") == 0);
+            break;
+
+        case HASH_CFG_APP_PROTOCOL: 
+        {
+            static char protocol[64];
+            bool valid = (*val != '\0');
+            for (const unsigned char *p = (const unsigned char *)val; *p; p++) 
+            {
+                if (!isalnum(*p) && *p != '+' && *p != '-' && *p != '.') { valid = false; break; }
+            }
+            if (valid) 
+            {
+                copy_str(protocol, sizeof(protocol), val);
+                config->protocol = protocol;
+            }
+            break;
+        }
         default:
             break;
     }
