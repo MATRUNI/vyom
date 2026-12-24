@@ -51,10 +51,11 @@ int main(int argc, char *argv[])
     if (!vyom_config_load_embedded(&config))
         vyom_config_load(&config, "vyom.conf");
 
-    for (int i = 1; i + 1 < argc; i++) {
-        if (strcmp(argv[i], "--url") == 0) {
-            web_cfg.url = argv[i + 1];
-            break;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
+            web_cfg.url = argv[++i];
+        } else if (strcmp(argv[i], "--devtools") == 0) {
+            web_cfg.developer_extras = true;
         }
     }
 

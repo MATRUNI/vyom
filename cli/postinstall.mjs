@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { downloadAsset } from "./download.mjs";
+import { downloadAndVerify } from "./download.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 if (fs.existsSync(path.join(__dirname, "..", "Makefile"))) {
@@ -13,4 +13,4 @@ const ext = process.platform === "win32" ? ".exe" : "";
 const asset = `vyom-${process.platform}-${process.arch}${ext}`;
 const destFile = path.join(__dirname, "bin", asset);
 
-await downloadAsset(asset, destFile);
+await downloadAndVerify(asset, destFile);
