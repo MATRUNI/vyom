@@ -1,5 +1,6 @@
 #include "internal.h"
 #include "platform.h"
+#include <stdio.h>
 
 void platform_window_set_title(const char *title)
 {
@@ -60,6 +61,7 @@ void platform_window_get_size(int *width, int *height)
 // Desktop-only window operations (no-ops on mobile)
 void platform_window_toggle_maximize(void) {}
 void platform_window_start_drag(void) {}
+void platform_window_start_resize(const char *edge) { (void)edge; }
 void platform_window_set_size(int w, int h) { (void)w; (void)h; }
 void platform_window_set_position(int x, int y) { (void)x; (void)y; }
 void platform_window_get_position(int *x, int *y) { if (x) *x = 0; if (y) *y = 0; }
@@ -70,3 +72,11 @@ void platform_window_set_min_size(int w, int h) { (void)w; (void)h; }
 void platform_window_set_max_size(int w, int h) { (void)w; (void)h; }
 bool platform_window_is_maximized(void) { return false; }
 bool platform_window_is_minimized(void) { return false; }
+void platform_window_set_fullscreen(bool b) { (void)b; }
+bool platform_window_is_fullscreen(void) { return false; }
+void platform_window_set_focus(void) {}
+void platform_window_request_user_attention(bool b) { (void)b; }
+int platform_window_get_monitors(char *out_json, int max_len) {
+    if (!out_json || max_len < 16) return 0;
+    return snprintf(out_json, (size_t)max_len, "{\"monitors\":[]}");
+}

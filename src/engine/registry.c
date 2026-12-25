@@ -18,6 +18,7 @@
 #define HASH_WIN_TOGGLE_MAX        0xfe1b2c5bu // wyhash32("vyom:window:toggle_maximize")
 #define HASH_WIN_CLOSE             0xafd91676u // wyhash32("vyom:window:close")
 #define HASH_WIN_START_DRAG        0x018bb464u // wyhash32("vyom:window:start_drag")
+#define HASH_WIN_START_RESIZE      0xd99d3ff6u // wyhash32("vyom:window:start_resize")
 #define HASH_DIALOG_OPEN_FILE      0x8f8202e3u // wyhash32("vyom:dialog:open_file")
 #define HASH_DIALOG_SAVE_FILE      0x148805c7u // wyhash32("vyom:dialog:save_file")
 #define HASH_FS_FILE_INFO          0x2bfcb39bu // wyhash32("vyom:fs:file_info")
@@ -48,8 +49,13 @@
 #define HASH_WIN_SET_MIN_SIZE      0xefdddabfu // wyhash32("vyom:window:set_min_size")
 #define HASH_WIN_SET_MAX_SIZE      0xaf73f68eu // wyhash32("vyom:window:set_max_size")
 #define HASH_WIN_SET_TITLE         0xa926b002u // wyhash32("vyom:window:set_title")
-#define HASH_WIN_IS_MAXIMIZED      0x88bb433eu // wyhash32("vyom:window:is_maximized")
-#define HASH_WIN_IS_MINIMIZED      0xec78c398u // wyhash32("vyom:window:is_minimized")
+#define HASH_WIN_IS_MAXIMIZED            0x88bb433eu // wyhash32("vyom:window:is_maximized")
+#define HASH_WIN_IS_MINIMIZED            0xec78c398u // wyhash32("vyom:window:is_minimized")
+#define HASH_WIN_SET_FULLSCREEN          0x03ba1f4fu // wyhash32("vyom:window:set_fullscreen")
+#define HASH_WIN_IS_FULLSCREEN           0x362df98cu // wyhash32("vyom:window:is_fullscreen")
+#define HASH_WIN_SET_FOCUS               0x0e96328bu // wyhash32("vyom:window:set_focus")
+#define HASH_WIN_REQUEST_USER_ATTENTION  0x2e69c644u // wyhash32("vyom:window:request_user_attention")
+#define HASH_WIN_GET_MONITORS            0xa8ed2884u // wyhash32("vyom:window:get_monitors")
 #define HASH_PATH_GET_SPECIAL      0x084180b6u // wyhash32("vyom:path:get_special")
 #define HASH_PATH_GET_ALL          0x475cb045u // wyhash32("vyom:path:get_all")
 #define HASH_FS_GET_DRIVES         0xd154a90cu // wyhash32("vyom:fs:get_drives")
@@ -200,6 +206,7 @@ app_command_fn lookup_command(const char *name)
         case HASH_WIN_TOGGLE_MAX:        return (app_command_fn)handle_window_toggle_maximize;
         case HASH_WIN_CLOSE:             return (app_command_fn)handle_window_close;
         case HASH_WIN_START_DRAG:        return (app_command_fn)handle_window_start_drag;
+        case HASH_WIN_START_RESIZE:      return (app_command_fn)handle_window_start_resize;
         case HASH_WIN_SET_SIZE:          return (app_command_fn)handle_window_set_size;
         case HASH_WIN_GET_SIZE:          return (app_command_fn)handle_window_get_size;
         case HASH_WIN_SET_POSITION:      return (app_command_fn)handle_window_set_position;
@@ -210,8 +217,13 @@ app_command_fn lookup_command(const char *name)
         case HASH_WIN_SET_MIN_SIZE:      return (app_command_fn)handle_window_set_min_size;
         case HASH_WIN_SET_MAX_SIZE:      return (app_command_fn)handle_window_set_max_size;
         case HASH_WIN_SET_TITLE:         return (app_command_fn)handle_window_set_title;
-        case HASH_WIN_IS_MAXIMIZED:      return (app_command_fn)handle_window_is_maximized;
-        case HASH_WIN_IS_MINIMIZED:      return (app_command_fn)handle_window_is_minimized;
+        case HASH_WIN_IS_MAXIMIZED:          return (app_command_fn)handle_window_is_maximized;
+        case HASH_WIN_IS_MINIMIZED:          return (app_command_fn)handle_window_is_minimized;
+        case HASH_WIN_SET_FULLSCREEN:        return (app_command_fn)handle_window_set_fullscreen;
+        case HASH_WIN_IS_FULLSCREEN:         return (app_command_fn)handle_window_is_fullscreen;
+        case HASH_WIN_SET_FOCUS:             return (app_command_fn)handle_window_set_focus;
+        case HASH_WIN_REQUEST_USER_ATTENTION:return (app_command_fn)handle_window_request_user_attention;
+        case HASH_WIN_GET_MONITORS:          return (app_command_fn)handle_window_get_monitors;
         case HASH_DIALOG_OPEN_FILE:      return (app_command_fn)handle_dialog_open_file;
         case HASH_DIALOG_SAVE_FILE:      return (app_command_fn)handle_dialog_save_file;
         case HASH_FS_FILE_INFO:          return (app_command_fn)handle_fs_file_info;

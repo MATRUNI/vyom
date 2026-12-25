@@ -84,9 +84,9 @@ This document tracks all completed milestones and outlines the comprehensive roa
 - [x] **`window.setMinSize(w, h)` / `window.setMaxSize(w, h)`**: Dynamic min/max bounds tracking.
 - [x] **`window.setTitle(title)`**: Dynamic runtime titlebar updates.
 - [x] **`window.isMaximized()` / `window.isMinimized()`**: Query live window state.
-- [ ] **`window.setFullscreen(bool)` / `window.isFullscreen()`**: Fullscreen / kiosk mode.
-- [ ] **`window.setFocus()` / `window.requestUserAttention()`**: Flash taskbar/dock icon on background event.
-- [ ] **`window.getMonitors()`**: Retrieve monitor bounds, resolution, refresh rate, and DPI scaling.
+- [x] **`window.setFullscreen(bool)` / `window.isFullscreen()`**: Fullscreen / kiosk mode.
+- [x] **`window.setFocus()` / `window.requestUserAttention()`**: Flash taskbar/dock icon on background event.
+- [x] **`window.getMonitors()`**: Retrieve monitor bounds, resolution, refresh rate, and DPI scaling.
 
 ---
 

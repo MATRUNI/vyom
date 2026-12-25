@@ -18,6 +18,7 @@ window.vyom = {
     toggleMaximize: () => window.vyom.invoke("vyom:window:toggle_maximize"),
     close: () => window.vyom.invoke("vyom:window:close"),
     startDrag: () => window.vyom.invoke("vyom:window:start_drag"),
+    startResize: (edge = "se") => window.vyom.invoke("vyom:window:start_resize", { edge: String(edge) }),
     setSize: async (width, height) => {
       const res = await window.vyom.invoke("vyom:window:set_size", { width: Number(width), height: Number(height) });
       return typeof res === "string" ? JSON.parse(res) : res;
@@ -69,6 +70,28 @@ window.vyom = {
       const res = await window.vyom.invoke("vyom:window:is_minimized");
       const parsed = typeof res === "string" ? JSON.parse(res) : res;
       return Boolean(parsed?.minimized);
+    },
+    setFullscreen: async (fullscreen) => {
+      const res = await window.vyom.invoke("vyom:window:set_fullscreen", { fullscreen: Boolean(fullscreen) });
+      return typeof res === "string" ? JSON.parse(res) : res;
+    },
+    isFullscreen: async () => {
+      const res = await window.vyom.invoke("vyom:window:is_fullscreen");
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return Boolean(parsed?.fullscreen);
+    },
+    setFocus: async () => {
+      const res = await window.vyom.invoke("vyom:window:set_focus");
+      return typeof res === "string" ? JSON.parse(res) : res;
+    },
+    requestUserAttention: async (critical = false) => {
+      const res = await window.vyom.invoke("vyom:window:request_user_attention", { critical: Boolean(critical) });
+      return typeof res === "string" ? JSON.parse(res) : res;
+    },
+    getMonitors: async () => {
+      const res = await window.vyom.invoke("vyom:window:get_monitors");
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return Array.isArray(parsed?.monitors) ? parsed.monitors : [];
     },
   },
   dialog:{

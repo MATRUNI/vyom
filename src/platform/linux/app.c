@@ -224,6 +224,9 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
     webkit_settings_set_enable_media(settings, TRUE);
     webkit_settings_set_media_playback_requires_user_gesture(settings, FALSE);
     webkit_settings_set_media_playback_allows_inline(settings, TRUE);
+    webkit_settings_set_hardware_acceleration_policy(settings, WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS);
+    webkit_settings_set_enable_webgl(settings, TRUE);
+    webkit_settings_set_enable_smooth_scrolling(settings, TRUE);
     if (con->webview->developer_extras)
     {
         webkit_settings_set_enable_developer_extras(settings, con->webview->developer_extras);

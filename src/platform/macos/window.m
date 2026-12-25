@@ -1,4 +1,5 @@
 #import "internal.h"
+#include <stdio.h>
 
 void platform_window_minimize(void)
 {
@@ -130,5 +131,66 @@ bool platform_window_is_minimized(void)
 {
     if (!g_active_window) return false;
     return [g_active_window isMiniaturized];
+}
+
+void platform_window_set_fullscreen(bool fullscreen)
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!g_active_window) return;
+        bool isFull = ([g_active_window styleMask] & NSWindowStyleMaskFullScreen) != 0;
+        if (isFull != fullscreen) [g_active_window toggleFullScreen:nil];
+    });
+}
+
+bool platform_window_is_fullscreen(void)
+{
+    if (!g_active_window) return false;
+    return ([g_active_window styleMask] & NSWindowStyleMaskFullScreen) != 0;
+}
+
+void platform_window_set_focus(void)
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSApp activateIgnoringOtherApps:YES];
+        if (g_active_window) [g_active_window makeKeyAndOrderFront:nil];
+    });
+}
+
+void platform_window_request_user_attention(bool critical)
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSApp requestUserAttention:(critical ? NSCriticalRequest : NSInformationalRequest)];
+    });
+}
+
+void platform_window_start_resize(const char *edge)
+{
+    (void)edge;
+}
+
+int platform_window_get_monitors(char *out_json, int max_len)
+{
+    if (!out_json || max_len < 32) return 0;
+    NSArray<NSScreen *> *screens = [NSScreen screens];
+    int pos = snprintf(out_json, (size_t)max_len, "{\"monitors\":[");
+    for (NSUInteger i = 0; i < [screens count] && pos > 0 && pos < max_len - 16; i++)
+    {
+        NSScreen *s = screens[i];
+        NSRect f = [s frame];
+        CGFloat scale = [s backingScaleFactor];
+        const char *name = [[s localizedName] UTF8String];
+        if (!name) name = "Display";
+        int written = snprintf(
+            out_json + pos, (size_t)(max_len - pos),
+            "%s{\"name\":\"%s\",\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d,\"scale\":%.2f,\"primary\":%s}",
+            i > 0 ? "," : "", name,
+            (int)f.origin.x, (int)f.origin.y, (int)f.size.width, (int)f.size.height,
+            (double)scale, i == 0 ? "true" : "false"
+        );
+        if (written < 0 || pos + written >= max_len - 4) break;
+        pos += written;
+    }
+    int end = snprintf(out_json + pos, (size_t)(max_len - pos), "]}");
+    return (end > 0) ? pos + end : 0;
 }
 

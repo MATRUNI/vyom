@@ -17,6 +17,7 @@ void platform_window_minimize(void);
 void platform_window_toggle_maximize(void);
 void platform_window_close(void);
 void platform_window_start_drag(void);
+void platform_window_start_resize(const char *edge);
 // Window Geometry & State
 void platform_window_set_size(int width, int height);
 void platform_window_get_size(int *width, int *height);
@@ -30,6 +31,11 @@ void platform_window_set_max_size(int width, int height);
 void platform_window_set_title(const char *title);
 bool platform_window_is_maximized(void);
 bool platform_window_is_minimized(void);
+void platform_window_set_fullscreen(bool fullscreen);
+bool platform_window_is_fullscreen(void);
+void platform_window_set_focus(void);
+void platform_window_request_user_attention(bool critical);
+int  platform_window_get_monitors(char *out_json, int max_len);
 
 // 4. Native Dialogs: returns dynamically allocated UTF-8 path string, or NULL if cancelled
 char* platform_dialog_open_file(const char *title, const char *filter);

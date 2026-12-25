@@ -130,3 +130,49 @@ void handle_window_is_minimized(const char *args, ipc_reply_t *reply)
     (void)args;
     ipc_reply_send(reply, platform_window_is_minimized() ? "{\"minimized\":true}" : "{\"minimized\":false}");
 }
+
+void handle_window_set_fullscreen(const char *args, ipc_reply_t *reply)
+{
+    bool flag = json_get_bool(args, "fullscreen", false);
+    platform_window_set_fullscreen(flag);
+    ipc_reply_send(reply, "{\"success\":true}");
+}
+
+void handle_window_is_fullscreen(const char *args, ipc_reply_t *reply)
+{
+    (void)args;
+    ipc_reply_send(reply, platform_window_is_fullscreen() ? "{\"fullscreen\":true}" : "{\"fullscreen\":false}");
+}
+
+void handle_window_set_focus(const char *args, ipc_reply_t *reply)
+{
+    (void)args;
+    platform_window_set_focus();
+    ipc_reply_send(reply, "{\"success\":true}");
+}
+
+void handle_window_request_user_attention(const char *args, ipc_reply_t *reply)
+{
+    bool critical = json_get_bool(args, "critical", false);
+    platform_window_request_user_attention(critical);
+    ipc_reply_send(reply, "{\"success\":true}");
+}
+
+void handle_window_get_monitors(const char *args, ipc_reply_t *reply)
+{
+    (void)args;
+    char buf[4096];
+    int n = platform_window_get_monitors(buf, (int)sizeof(buf));
+    if (n <= 0 || n >= (int)sizeof(buf))
+        ipc_reply_send(reply, "{\"monitors\":[]}");
+    else
+        ipc_reply_send(reply, buf);
+}
+
+void handle_window_start_resize(const char *args, ipc_reply_t *reply)
+{
+    char edge[8] = "se";
+    json_get_string(args, "edge", edge, sizeof(edge));
+    platform_window_start_resize(edge);
+    ipc_reply_send(reply, "{\"success\":true}");
+}

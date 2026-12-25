@@ -3,6 +3,7 @@ export interface VyomWindowAPI {
   toggleMaximize(): Promise<void>;
   close(): Promise<void>;
   startDrag(): Promise<void>;
+  startResize(edge?: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"): Promise<void>;
   center(): Promise<void>;
   setSize(width: number, height: number): Promise<void>;
   getSize(): Promise<{ width: number; height: number }>;
@@ -15,6 +16,11 @@ export interface VyomWindowAPI {
   setTitle(title: string): Promise<void>;
   isMaximized(): Promise<boolean>;
   isMinimized(): Promise<boolean>;
+  setFullscreen(fullscreen: boolean): Promise<void>;
+  isFullscreen(): Promise<boolean>;
+  setFocus(): Promise<void>;
+  requestUserAttention(critical?: boolean): Promise<void>;
+  getMonitors(): Promise<Array<{ name: string; x: number; y: number; width: number; height: number; scale: number; primary: boolean }>>;
 }
 
 export interface VyomDialogAPI {

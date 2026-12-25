@@ -58,6 +58,12 @@ void platform_window_set_max_size(int w, int h) { (void)w; (void)h; }
 void platform_window_set_title(const char *t) { (void)t; }
 bool platform_window_is_maximized(void) { return false; }
 bool platform_window_is_minimized(void) { return false; }
+void platform_window_set_fullscreen(bool b) { (void)b; }
+bool platform_window_is_fullscreen(void) { return false; }
+void platform_window_set_focus(void) {}
+void platform_window_request_user_attention(bool b) { (void)b; }
+void platform_window_start_resize(const char *e) { (void)e; }
+int  platform_window_get_monitors(char *out, int max) { (void)out; (void)max; return 0; }
 char* platform_dialog_open_file(const char *t, const char *f) { (void)t; (void)f; return NULL; }
 char* platform_dialog_save_file(const char *t, const char *f, const char *d) { (void)t; (void)f; (void)d; return NULL; }
 char* platform_dialog_open_directory(const char *t) { (void)t; return NULL; }
