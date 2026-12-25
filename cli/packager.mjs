@@ -256,7 +256,7 @@ function tryResizeDecoded(decoded, rawBuf, px) {
   return encodePng(px, px, resized);
 }
 
-export function packageTarget({ target, root, binPath, outDir, baseName, distSrc, distDir, cfg, confBuf, packedBinBuf, version = "0.1.0" }) 
+export function packageTarget({ target, root, binPath, outDir, baseName, distSrc, distDir, cfg, confBuf, packedBinBuf, version = "0.1.0", noSign = false, keyPath = null, certPath = null }) 
 {
   const appName = cfg["app.name"] || baseName;
   const appId = cfg["app.id"] || "com.vyom.app";
@@ -289,6 +289,9 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
         distSrc,
         confBuf,
         iconPngBuf: androidIcon,
+        sign: !noSign,
+        keyPath,
+        certPath,
       });
       return { outputPath, binSize: fs.statSync(outputPath).size };
     }

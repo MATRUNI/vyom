@@ -389,6 +389,11 @@ else if (cmd === "build")
     process.exit(1);
   }
   const outFlag = getFlagValue("--out");
+  const noSign = flags.has("--no-sign");
+  const rawKey = getFlagValue("--key") || process.env.VYOM_ANDROID_KEY || null;
+  const rawCert = getFlagValue("--cert") || process.env.VYOM_ANDROID_CERT || null;
+  const keyPath = rawKey ? path.resolve(root, rawKey) : null;
+  const certPath = rawCert ? path.resolve(root, rawCert) : null;
   const targets = buildAll
     ? TARGETS
     : targetFlag
@@ -413,7 +418,7 @@ else if (cmd === "build")
     const outDir = buildAll ? path.join(baseOut, target.key) : baseOut;
     const packedBinBuf = target.key === "android" ? null : Buffer.concat([fs.readFileSync(binPath), confBuf, footer]);
     const { outputPath, binSize } = packageTarget({
-      target, root, binPath, outDir, baseName, distSrc, distDir, cfg, confBuf, packedBinBuf, version: pkg.version || "0.1.0",
+      target, root, binPath, outDir, baseName, distSrc, distDir, cfg, confBuf, packedBinBuf, version: pkg.version || "0.1.0", noSign, keyPath, certPath,
     });
 
     console.log(
@@ -428,7 +433,7 @@ else
 Usage:
   vyom init [--full] [--force]         Create vyom.conf (--full = all 40 options) + vyom.d.ts
   vyom dev [--url <url>] [--no-devtools]
-  vyom build [--all] [--target <linux|windows|macos|android>] [--out <dir>]
+  vyom build [--all] [--target <linux|windows|macos|android>] [--out <dir>] [--no-sign] [--key <pem> --cert <pem|der>]
   vyom config <list [--all] | get <key> | set <key> <value>>
   vyom doctor                          Check environment, vyom.conf, icon, and binaries
   vyom info                            Show runtime, app.id, and storage paths`);

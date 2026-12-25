@@ -1,8 +1,7 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
-import { execFileSync } from "node:child_process";
+import { signApkV2, loadSigningIdentity } from "./apk-sign.mjs";
 
 const EOCD_SIG = 0x06054b50;
 const CD_SIG = 0x02014b50;
@@ -19,19 +18,34 @@ function crc32(buf) {
 }
 
 function readZipEntries(zipBuf) {
+  if (!Buffer.isBuffer(zipBuf) || zipBuf.length < 22) {
+    throw new Error("Invalid APK/ZIP: buffer too small");
+  }
   let eocdPos = -1;
   for (let i = zipBuf.length - 22; i >= Math.max(0, zipBuf.length - 65557); i--) {
-    if (zipBuf.readUInt32LE(i) === EOCD_SIG) { eocdPos = i; break; }
+    if (zipBuf.readUInt32LE(i) === EOCD_SIG && zipBuf.readUInt16LE(i + 20) === zipBuf.length - i - 22) {
+      eocdPos = i;
+      break;
+    }
   }
   if (eocdPos < 0) throw new Error("Invalid APK/ZIP: missing EOCD");
 
   const totalEntries = zipBuf.readUInt16LE(eocdPos + 10);
+  const cdSize = zipBuf.readUInt32LE(eocdPos + 12);
   const cdOffset = zipBuf.readUInt32LE(eocdPos + 16);
+  if (totalEntries === 0xffff || cdOffset === 0xffffffff || cdSize === 0xffffffff) {
+    throw new Error("Unsupported APK/ZIP: ZIP64 archives are not supported");
+  }
+  if (cdOffset + cdSize > eocdPos) {
+    throw new Error("Invalid APK/ZIP: central directory out of bounds");
+  }
   const entries = [];
 
   let pos = cdOffset;
   for (let i = 0; i < totalEntries; i++) {
-    if (zipBuf.readUInt32LE(pos) !== CD_SIG) throw new Error("Invalid APK/ZIP central directory");
+    if (pos + 46 > eocdPos || zipBuf.readUInt32LE(pos) !== CD_SIG) {
+      throw new Error("Invalid APK/ZIP central directory");
+    }
     const method = zipBuf.readUInt16LE(pos + 10);
     const modTime = zipBuf.readUInt16LE(pos + 12);
     const modDate = zipBuf.readUInt16LE(pos + 14);
@@ -42,12 +56,20 @@ function readZipEntries(zipBuf) {
     const extraLen = zipBuf.readUInt16LE(pos + 30);
     const commentLen = zipBuf.readUInt16LE(pos + 32);
     const lfhOffset = zipBuf.readUInt32LE(pos + 42);
+    if (pos + 46 + nameLen + extraLen + commentLen > eocdPos) {
+      throw new Error("Invalid APK/ZIP: central directory entry out of bounds");
+    }
     const name = zipBuf.toString("utf8", pos + 46, pos + 46 + nameLen);
 
-    if (zipBuf.readUInt32LE(lfhOffset) !== LFH_SIG) throw new Error(`Invalid local header for ${name}`);
+    if (lfhOffset + 30 > cdOffset || zipBuf.readUInt32LE(lfhOffset) !== LFH_SIG) {
+      throw new Error(`Invalid local header for ${name}`);
+    }
     const lfhNameLen = zipBuf.readUInt16LE(lfhOffset + 26);
     const lfhExtraLen = zipBuf.readUInt16LE(lfhOffset + 28);
     const dataStart = lfhOffset + 30 + lfhNameLen + lfhExtraLen;
+    if (dataStart + compSize > cdOffset) {
+      throw new Error(`Invalid APK/ZIP: entry data out of bounds for ${name}`);
+    }
     const rawCompressed = zipBuf.subarray(dataStart, dataStart + compSize);
 
     entries.push({ name, method, modTime, modDate, crc, compSize, uncompSize, rawCompressed });
@@ -124,6 +146,9 @@ function writeZip(entries) {
   }
 
   const cdBuf = Buffer.concat(cdParts);
+  if (entries.length > 0xffff || offset > 0xffffffff || cdBuf.length > 0xffffffff) {
+    throw new RangeError("APK exceeds 32-bit ZIP limits (entries > 65535 or size > 4 GiB)");
+  }
   const eocd = Buffer.alloc(22);
   eocd.writeUInt32LE(EOCD_SIG, 0);
   eocd.writeUInt16LE(0, 4);
@@ -134,36 +159,32 @@ function writeZip(entries) {
   eocd.writeUInt32LE(offset, 16);
   eocd.writeUInt16LE(0, 20);
 
-  return Buffer.concat([...localParts, cdBuf, eocd]);
+  return { buf: Buffer.concat([...localParts, cdBuf, eocd]), cdOffset: offset, cdSize: cdBuf.length };
 }
 
 function collectFiles(dir, prefix = "") {
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error(`APK asset directory not found or not a directory: ${dir}`);
+  }
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) out.push(...collectFiles(full, rel));
+    const isDir = entry.isSymbolicLink() ? fs.statSync(full).isDirectory() : entry.isDirectory();
+    if (isDir) out.push(...collectFiles(full, rel));
     else out.push({ rel, data: fs.readFileSync(full) });
   }
   return out;
 }
 
-function findCmd(name) {
-  try {
-    execFileSync(process.platform === "win32" ? "where" : "which", [name], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function packageAndroidApk({ templateApkPath, outDir, baseName, distSrc, confBuf, iconPngBuf }) {
+export function packageAndroidApk({ templateApkPath, outDir, baseName, distSrc, confBuf, iconPngBuf, sign = true, keyPath = null, certPath = null }) {
   const existing = readZipEntries(fs.readFileSync(templateApkPath));
   const filtered = existing.filter((e) => {
     if (e.name.startsWith("assets/dist/")) return false;
     if (e.name === "assets/vyom.conf") return false;
     if (iconPngBuf && e.name === "res/drawable/ic_launcher.png") return false;
-    if (e.name.startsWith("META-INF/")) return false; // strip stale signature
+    // Strip stale v1 signature files while preserving META-INF/services or androidx metadata
+    if (/^META-INF\/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))$/i.test(e.name)) return false;
     return true;
   });
 
@@ -178,29 +199,15 @@ export function packageAndroidApk({ templateApkPath, outDir, baseName, distSrc, 
   }
 
   fs.mkdirSync(outDir, { recursive: true });
-  const unsignedPath = path.join(outDir, `${baseName}-unsigned.apk`);
-  const signedPath = path.join(outDir, `${baseName}.apk`);
-  fs.writeFileSync(unsignedPath, writeZip(filtered));
-
-  const debugKeystore = path.join(os.homedir(), ".android", "debug.keystore");
-  if (findCmd("apksigner") && fs.existsSync(debugKeystore)) {
-    try {
-      execFileSync("apksigner", [
-        "sign",
-        "--ks", debugKeystore,
-        "--ks-pass", "pass:android",
-        "--key-pass", "pass:android",
-        "--out", signedPath,
-        unsignedPath,
-      ], { stdio: "ignore" });
-      fs.unlinkSync(unsignedPath);
-      return { outputPath: signedPath, signed: true };
-    } catch {
-      // fall through to unsigned output
-    }
+  const { buf: unsignedZip, cdOffset, cdSize } = writeZip(filtered);
+  if (!sign) {
+    const unsignedPath = path.join(outDir, `${baseName}-unsigned.apk`);
+    fs.writeFileSync(unsignedPath, unsignedZip);
+    return { outputPath: unsignedPath, signed: false };
   }
-
-  console.warn(`[vyom] Android APK patched (unsigned): ${unsignedPath}`);
-  console.warn(`[vyom] Sign before installing: apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --out "${signedPath}" "${unsignedPath}"`);
-  return { outputPath: unsignedPath, signed: false };
+  const identity = (keyPath || certPath) ? loadSigningIdentity(keyPath, certPath) : null;
+  const signedApk = signApkV2(unsignedZip, cdOffset, cdSize, identity);
+  const signedPath = path.join(outDir, `${baseName}.apk`);
+  fs.writeFileSync(signedPath, signedApk);
+  return { outputPath: signedPath, signed: true };
 }
