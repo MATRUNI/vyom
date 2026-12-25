@@ -183,10 +183,10 @@ This document tracks all completed milestones and outlines the comprehensive roa
 - [x] `vyom.conf` zero-allocation `wyhash32` runtime config parser (`src/engine/config.c`) wired across Linux, Windows, macOS, and Android.
 - [x] Executable trailer config embedding (`vyom_config_load_embedded`) + `--url` CLI override.
 - [x] Framework-agnostic Node CLI (`cli/vyom.mjs` `init`, `dev`, `build [--all]`) + `package.json` `"vyom"` config.
-- [ ] **Zero-Compiler Android & Icon Packaging (`cli/vyom.mjs`)**:
-  - `--android` APK asset repacker + pure-Node APK v2 signer (`node:crypto`).
-  - Custom Windows `.exe` icon swap (`resedit`) & runtime `window.icon` (`LoadImageW`).
-  - macOS `strip -x` + `-Oz` in `Makefile` `release` (shrink `145 KB` -> `~85 KB`).
+- [x] **Zero-Compiler Android & Icon Packaging (`cli/vyom.mjs`)**:
+  - [x] `--android` APK asset repacker + pure-Node APK v2 signer (`node:crypto`).
+  - [x] Custom Windows `.exe` icon swap (`cli/pe-icon.mjs`) & runtime `window.icon` (`LoadImageW`).
+  - [ ] macOS `strip -x` + `-Oz` in `Makefile` `release` (shrink `145 KB` -> `~85 KB`).
 - [x] **Per-App WebView Storage Isolation (`app.id`)**: Isolate `localStorage` & `IndexedDB` per `app.id` (`WebKitNetworkSession` on Linux, `userDataFolder` on Windows, `WKWebsiteDataStore` on macOS).
 - [x] **External Links (`shell.openExternal` & `target="_blank"`)**: Open external URLs in the OS default browser (`g_app_info_launch_default_for_uri` / `ShellExecuteW` / `NSWorkspace` / `Intent.ACTION_VIEW`).
 - [x] **Linux SPA Reload Fallback**: Ensure `linux/app.c` falls back to `index.html` on unknown `app://localhost/<route>` paths (matching Windows/macOS/Android).

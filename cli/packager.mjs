@@ -4,6 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { decodePng, resizeRgba, encodePng } from "./png-resize.mjs";
 import { packageAndroidApk } from "./apk-zip.mjs";
+import { embedExeIcon } from "./pe-icon.mjs";
 
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -343,16 +344,15 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
 
     fs.mkdirSync(outDir, { recursive: true });
     const output = path.join(outDir, baseName + target.ext);
-    fs.writeFileSync(output, packedBinBuf);
-    fs.chmodSync(output, 0o755);
-    fs.cpSync(distSrc, path.join(outDir, distDir), { recursive: true });
+    let finalBinBuf = packedBinBuf;
 
     if (target.key === "windows") 
     {
+      let icoBuf = null;
       const customIco = findIcon(root, "ico");
       if (customIco) 
       {
-        fs.copyFileSync(customIco.path, path.join(outDir, `${baseName}.ico`));
+        icoBuf = fs.readFileSync(customIco.path);
       } 
       else if (basePng || sizedPngs.size > 0) 
       {
@@ -364,11 +364,24 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
             || (basePng ? convertOrResizeToPng(basePng.path, px, tmpDir, `ico-${px}.png`) : null);
           if (data) icoPngs.push(data);
         }
-        const icoBuf = icoPngs.length > 0 ? buildMultiIco(icoPngs) : pngToIco(basePng.buf);
+        icoBuf = icoPngs.length > 0 ? buildMultiIco(icoPngs) : pngToIco(basePng.buf);
+      }
+      if (icoBuf) 
+      {
         fs.writeFileSync(path.join(outDir, `${baseName}.ico`), icoBuf);
+        const patchedExe = embedExeIcon(fs.readFileSync(binPath), icoBuf);
+        const footer = Buffer.alloc(8);
+        footer.writeUInt32LE(confBuf.length, 0);
+        footer.write("VYOM", 4, "ascii");
+        finalBinBuf = Buffer.concat([patchedExe, confBuf, footer]);
       }
     } 
-    else if (target.key === "linux") 
+
+    fs.writeFileSync(output, finalBinBuf);
+    fs.chmodSync(output, 0o755);
+    fs.cpSync(distSrc, path.join(outDir, distDir), { recursive: true });
+
+    if (target.key === "linux") 
     {
       const svgIcon = findIcon(root, "svg");
       if (basePng) fs.writeFileSync(path.join(outDir, "icon.png"), basePng.buf);
