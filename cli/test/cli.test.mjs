@@ -315,8 +315,8 @@ describe("apk-zip.mjs & apk-sign.mjs", () => {
     assert.equal(iconEntry.method, 0);
     assert.equal(iconEntry.dataStart % 4, 0);
 
-    // AXML StringPool patching preserves class name while updating package & label
-    const strs = ["Vyom", "com.vyom.app", "com.vyom.app.VyomActivity"];
+    // AXML StringPool patching preserves class name while updating package, label, and protocol
+    const strs = ["Vyom", "com.vyom.app", "com.vyom.app.VyomActivity", "vyomprotocol"];
     const strBufs = strs.map((s) => {
       const b = Buffer.alloc(2 + s.length * 2 + 2);
       b.writeUInt16LE(s.length, 0);
@@ -338,10 +338,11 @@ describe("apk-zip.mjs & apk-sign.mjs", () => {
     fHdr.writeUInt16LE(8, 2);
     fHdr.writeUInt32LE(8 + spHdr.readUInt32LE(4), 4);
     const axml = Buffer.concat([fHdr, spHdr, offs, ...strBufs, Buffer.alloc(spPad)]);
-    const patchedAxml = patchManifestXml(axml, { appId: "com.demo.apidoot", appName: "APIDoot" });
+    const patchedAxml = patchManifestXml(axml, { appId: "com.demo.apidoot", appName: "APIDoot", protocol: "apidoot" });
     assert.ok(patchedAxml.includes(Buffer.from("APIDoot", "utf16le")));
     assert.ok(patchedAxml.includes(Buffer.from("com.demo.apidoot\0", "utf16le")));
     assert.ok(patchedAxml.includes(Buffer.from("com.vyom.app.VyomActivity", "utf16le")));
+    assert.ok(patchedAxml.includes(Buffer.from("apidoot\0", "utf16le")));
 
     // Default debug signing (uses isolated HOME)
     const dbg = packageAndroidApk({

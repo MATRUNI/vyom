@@ -210,7 +210,7 @@ function encodeAxmlLen8(len) {
  * @param {{ appId?: string, appName?: string }} opts
  * @returns {Buffer}
  */
-export function patchManifestXml(axmlBuf, { appId, appName } = {}) {
+export function patchManifestXml(axmlBuf, { appId, appName, protocol } = {}) {
   if (!Buffer.isBuffer(axmlBuf) || axmlBuf.length < 36) {
     throw new Error("Invalid AndroidManifest.xml: buffer too small");
   }
@@ -258,6 +258,7 @@ export function patchManifestXml(axmlBuf, { appId, appName } = {}) {
   const patched = strings.map((s) => {
     if (appId && s === "com.vyom.app") return appId;
     if (appName && s === "Vyom") return appName;
+    if (protocol && s === "vyomprotocol") return protocol;
     return s;
   });
 
@@ -307,7 +308,7 @@ export function patchManifestXml(axmlBuf, { appId, appName } = {}) {
 
 export function packageAndroidApk({
   templateApkPath, outDir, baseName, distSrc, confBuf, iconPngBuf,
-  appId = null, appName = null, sign = true, keyPath = null, certPath = null,
+  appId = null, appName = null, protocol = null, sign = true, keyPath = null, certPath = null,
 }) {
   const existing = readZipEntries(fs.readFileSync(templateApkPath));
   const iconTargets = [];
@@ -330,9 +331,9 @@ export function packageAndroidApk({
 
   if (manifestEntry) {
     let manifestBuf = inflateEntry(manifestEntry);
-    if (appId || appName) {
+    if (appId || appName || protocol) {
       try {
-        manifestBuf = patchManifestXml(manifestBuf, { appId, appName });
+        manifestBuf = patchManifestXml(manifestBuf, { appId, appName, protocol });
       } catch {
         // Non-AXML test fixture or unsupported manifest format; keep original
       }

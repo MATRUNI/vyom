@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -109,6 +110,9 @@ public class VyomActivity extends Activity
 
         WebView.setWebContentsDebuggingEnabled(devtools);
         webView = new WebView(this);
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(jsEnabled);
         settings.setDomStorageEnabled(domStorage);

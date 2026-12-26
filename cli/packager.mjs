@@ -292,6 +292,7 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
         iconPngBuf: androidIcon,
         appId,
         appName,
+        protocol,
         sign: !noSign,
         keyPath,
         certPath,
