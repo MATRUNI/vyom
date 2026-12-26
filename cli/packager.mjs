@@ -290,6 +290,8 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
         distSrc,
         confBuf,
         iconPngBuf: androidIcon,
+        appId,
+        appName,
         sign: !noSign,
         keyPath,
         certPath,
@@ -386,11 +388,17 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
       const svgIcon = findIcon(root, "svg");
       if (basePng) fs.writeFileSync(path.join(outDir, "icon.png"), basePng.buf);
       if (svgIcon) fs.copyFileSync(svgIcon.path, path.join(outDir, "icon.svg"));
-      for (const [px, buf] of sizedPngs) 
+
+      const linuxSizes = new Set([...sizedPngs.keys(), 48, 128, 256, 512]);
+      for (const px of linuxSizes) 
       {
+        const data = sizedPngs.get(px)
+          || tryResizeDecoded(decodedBase, basePng?.buf, px)
+          || (basePng ? convertOrResizeToPng(basePng.path, px, tmpDir, `lin-${px}.png`) : null);
+        if (!data) continue;
         const hicolor = path.join(outDir, "icons", "hicolor", `${px}x${px}`, "apps");
         fs.mkdirSync(hicolor, { recursive: true });
-        fs.writeFileSync(path.join(hicolor, `${appId}.png`), buf);
+        fs.writeFileSync(path.join(hicolor, `${appId}.png`), data);
       }
 
       const mime = protocol ? `MimeType=x-scheme-handler/${protocol};\n` : "";
@@ -398,7 +406,7 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
 Type=Application
 Name=${appName}
 Exec=${baseName} %u
-Icon=icon
+Icon=${appId}
 Terminal=false
 StartupWMClass=${appId}
 Categories=Utility;

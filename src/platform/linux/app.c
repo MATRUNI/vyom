@@ -241,7 +241,25 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
 
     if (con->window->maximized) gtk_window_maximize(GTK_WINDOW(window));
     if (con->window->fullscreen) gtk_window_fullscreen(GTK_WINDOW(window));
-    if (con->window->icon_name) gtk_window_set_icon_name(GTK_WINDOW(window), con->window->icon_name);
+
+    GtkIconTheme *icon_theme = gtk_icon_theme_get_for_display(gdk_display_get_default());
+    char exe_buf[1024] = {0};
+    ssize_t exe_len = readlink("/proc/self/exe", exe_buf, sizeof(exe_buf) - 1);
+    if (icon_theme && exe_len > 0)
+    {
+        exe_buf[exe_len] = '\0';
+        char *exe_dir = g_path_get_dirname(exe_buf);
+        char *icons_dir = g_build_filename(exe_dir, "icons", NULL);
+        gtk_icon_theme_add_search_path(icon_theme, icons_dir);
+        gtk_icon_theme_add_search_path(icon_theme, exe_dir);
+        g_free(icons_dir);
+        g_free(exe_dir);
+    }
+    const char *win_icon = (con->window->icon_name && *con->window->icon_name)
+        ? con->window->icon_name
+        : ((icon_theme && gtk_icon_theme_has_icon(icon_theme, app_id)) ? app_id : "icon");
+    gtk_window_set_default_icon_name(win_icon);
+    gtk_window_set_icon_name(GTK_WINDOW(window), win_icon);
 
     if (con->webview->user_agent)
         webkit_settings_set_user_agent(settings, con->webview->user_agent);

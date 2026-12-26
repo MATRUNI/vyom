@@ -9,7 +9,7 @@ import { CONFIG_SCHEMA, validateConfigValue, generateConfTemplate } from "../con
 import { decodePng, encodePng, resizeRgba, resizePngPureJs } from "../png-resize.mjs";
 import { parseIco, embedExeIcon } from "../pe-icon.mjs";
 import { loadSigningIdentity, signApkV2 } from "../apk-sign.mjs";
-import { packageAndroidApk } from "../apk-zip.mjs";
+import { packageAndroidApk, patchManifestXml } from "../apk-zip.mjs";
 import { buildMultiIco, packageTarget } from "../packager.mjs";
 
 const tmpDirs = [];
@@ -285,6 +285,9 @@ describe("apk-zip.mjs & apk-sign.mjs", () => {
     const tplPath = path.join(tmp, "template.apk");
     const tplZip = makeMinimalZip([
       { name: "AndroidManifest.xml", data: Buffer.from("manifest") },
+      { name: "assets/bridge.js", data: Buffer.from("bridge") },
+      { name: "assets/old.js", data: Buffer.from("stale-asset") },
+      { name: "res/S5.png", data: Buffer.from("old-icon") },
       { name: "META-INF/CERT.SF", data: Buffer.from("stale-v1") },
       { name: "META-INF/services/test.Service", data: Buffer.from("keep-me") },
     ]);
@@ -303,11 +306,42 @@ describe("apk-zip.mjs & apk-sign.mjs", () => {
     const unsSummary = readZipSummary(fs.readFileSync(uns.outputPath));
     assert.equal(unsSummary.items.has("META-INF/CERT.SF"), false);
     assert.equal(unsSummary.items.has("META-INF/services/test.Service"), true);
-    assert.equal(unsSummary.items.has("assets/dist/index.html"), true);
+    assert.equal(unsSummary.items.has("assets/bridge.js"), true);
+    assert.equal(unsSummary.items.has("assets/old.js"), false);
+    assert.equal(unsSummary.items.has("assets/index.html"), true);
     assert.equal(unsSummary.items.has("assets/vyom.conf"), true);
-    const iconEntry = unsSummary.items.get("res/drawable/ic_launcher.png");
+    const iconEntry = unsSummary.items.get("res/S5.png");
+    assert.ok(iconEntry, "res/S5.png replaced");
     assert.equal(iconEntry.method, 0);
     assert.equal(iconEntry.dataStart % 4, 0);
+
+    // AXML StringPool patching preserves class name while updating package & label
+    const strs = ["Vyom", "com.vyom.app", "com.vyom.app.VyomActivity"];
+    const strBufs = strs.map((s) => {
+      const b = Buffer.alloc(2 + s.length * 2 + 2);
+      b.writeUInt16LE(s.length, 0);
+      b.write(s, 2, "utf16le");
+      return b;
+    });
+    const offs = Buffer.alloc(strs.length * 4);
+    let cur = 0;
+    strBufs.forEach((b, i) => { offs.writeUInt32LE(cur, i * 4); cur += b.length; });
+    const spPad = (4 - (cur % 4)) % 4;
+    const spHdr = Buffer.alloc(28);
+    spHdr.writeUInt16LE(0x0001, 0);
+    spHdr.writeUInt16LE(28, 2);
+    spHdr.writeUInt32LE(28 + offs.length + cur + spPad, 4);
+    spHdr.writeUInt32LE(strs.length, 8);
+    spHdr.writeUInt32LE(28 + offs.length, 20);
+    const fHdr = Buffer.alloc(8);
+    fHdr.writeUInt16LE(0x0003, 0);
+    fHdr.writeUInt16LE(8, 2);
+    fHdr.writeUInt32LE(8 + spHdr.readUInt32LE(4), 4);
+    const axml = Buffer.concat([fHdr, spHdr, offs, ...strBufs, Buffer.alloc(spPad)]);
+    const patchedAxml = patchManifestXml(axml, { appId: "com.demo.apidoot", appName: "APIDoot" });
+    assert.ok(patchedAxml.includes(Buffer.from("APIDoot", "utf16le")));
+    assert.ok(patchedAxml.includes(Buffer.from("com.demo.apidoot\0", "utf16le")));
+    assert.ok(patchedAxml.includes(Buffer.from("com.vyom.app.VyomActivity", "utf16le")));
 
     // Default debug signing (uses isolated HOME)
     const dbg = packageAndroidApk({

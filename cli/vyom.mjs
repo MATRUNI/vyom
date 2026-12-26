@@ -426,6 +426,63 @@ else if (cmd === "build")
     );
   }
 } 
+else if (cmd === "upgrade" || cmd === "update") 
+{
+  const targetAliases = {
+    linux: "linux",
+    windows: "windows", win: "windows", win32: "windows",
+    macos: "macos", mac: "macos", darwin: "macos",
+    android: "android", apk: "android",
+  };
+  const upgradeAll = flags.has("--all");
+  const rawTarget = getFlagValue("--target");
+  const targetFlag = rawTarget ? targetAliases[rawTarget.toLowerCase()] : null;
+  if (rawTarget && !targetFlag) 
+  {
+    console.error(`Unknown target: ${rawTarget} (expected: linux, windows, macos, android)`);
+    process.exit(1);
+  }
+
+  let selected;
+  if (upgradeAll) 
+  {
+    selected = TARGETS;
+  } 
+  else if (targetFlag) 
+  {
+    selected = TARGETS.filter((t) => t.key === targetFlag);
+  } 
+  else 
+  {
+    selected = TARGETS.filter((t) => {
+      const isHost = t.platform === process.platform && t.arch === process.arch;
+      const isCached = fs.existsSync(path.join(__dirname, "bin", t.asset));
+      return isHost || isCached;
+    });
+    if (selected.length === 0) selected = TARGETS.slice(0, 1);
+  }
+
+  let failed = 0;
+  for (const t of selected) 
+  {
+    const dest = path.join(__dirname, "bin", t.asset);
+    const tmpDest = `${dest}.tmp`;
+    console.log(`[vyom] Upgrading ${t.key} (${t.asset})...`);
+    const ok = await downloadAndVerify(t.asset, tmpDest);
+    if (ok) 
+    {
+      fs.renameSync(tmpDest, dest);
+      fs.chmodSync(dest, 0o755);
+    } 
+    else 
+    {
+      if (fs.existsSync(tmpDest)) fs.rmSync(tmpDest, { force: true });
+      failed++;
+    }
+  }
+  if (failed > 0) process.exit(1);
+  console.log("[vyom] All requested runtime binaries are up to date.");
+}
 else 
 {
   console.log(`Vyom CLI
@@ -434,6 +491,7 @@ Usage:
   vyom init [--full] [--force]         Create vyom.conf (--full = all 40 options) + vyom.d.ts
   vyom dev [--url <url>] [--no-devtools]
   vyom build [--all] [--target <linux|windows|macos|android>] [--out <dir>] [--no-sign] [--key <pem> --cert <pem|der>]
+  vyom upgrade [--all] [--target <os>] Download & verify latest runtime binaries
   vyom config <list [--all] | get <key> | set <key> <value>>
   vyom doctor                          Check environment, vyom.conf, icon, and binaries
   vyom info                            Show runtime, app.id, and storage paths`);

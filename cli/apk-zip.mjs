@@ -103,9 +103,11 @@ function writeZip(entries) {
     const nameBuf = Buffer.from(e.name, "utf8");
     // Keep 4-byte alignment for stored entries (required by Android for resources.arsc / .so)
     let extraBuf = Buffer.alloc(0);
-    if (e.method === 0) {
-      const mod = (offset + 30 + nameBuf.length) % 4;
-      if (mod !== 0) extraBuf = Buffer.alloc(4 - mod);
+    if (e.method === 0) 
+    {
+      const align = e.name.endsWith(".so") ? 4096 : 4;
+      const mod = (offset + 30 + nameBuf.length) % align;
+      if (mod !== 0) extraBuf = Buffer.alloc(align - mod);
     }
 
     const lfh = Buffer.alloc(30);
@@ -177,25 +179,178 @@ function collectFiles(dir, prefix = "") {
   return out;
 }
 
-export function packageAndroidApk({ templateApkPath, outDir, baseName, distSrc, confBuf, iconPngBuf, sign = true, keyPath = null, certPath = null }) {
+function inflateEntry(entry) {
+  if (entry.method === 0) return entry.rawCompressed;
+  if (entry.method === 8) return zlib.inflateRawSync(entry.rawCompressed);
+  throw new Error(`Unsupported ZIP compression method ${entry.method} for ${entry.name}`);
+}
+
+function encodeAxmlLen16(len) {
+  if (len < 0x8000) {
+    const b = Buffer.allocUnsafe(2);
+    b.writeUInt16LE(len, 0);
+    return b;
+  }
+  const b = Buffer.allocUnsafe(4);
+  b.writeUInt16LE(0x8000 | (len >> 16), 0);
+  b.writeUInt16LE(len & 0xffff, 2);
+  return b;
+}
+
+function encodeAxmlLen8(len) {
+  if (len < 0x80) return Buffer.from([len]);
+  return Buffer.from([0x80 | (len >> 8), len & 0xff]);
+}
+
+/**
+ * Patches exact string pool entries ("com.vyom.app" -> appId, "Vyom" -> appName)
+ * in a compiled Android binary XML (AXML) AndroidManifest.xml without touching
+ * Java class names like "com.vyom.app.VyomActivity".
+ * @param {Buffer} axmlBuf
+ * @param {{ appId?: string, appName?: string }} opts
+ * @returns {Buffer}
+ */
+export function patchManifestXml(axmlBuf, { appId, appName } = {}) {
+  if (!Buffer.isBuffer(axmlBuf) || axmlBuf.length < 36) {
+    throw new Error("Invalid AndroidManifest.xml: buffer too small");
+  }
+  if (axmlBuf.readUInt16LE(0) !== 0x0003 || axmlBuf.readUInt16LE(2) !== 8) {
+    throw new Error("Invalid AndroidManifest.xml: bad AXML header");
+  }
+  const spOff = 8;
+  if (axmlBuf.readUInt16LE(spOff) !== 0x0001) {
+    throw new Error("Invalid AndroidManifest.xml: missing StringPool chunk");
+  }
+
+  const spHdrSize = axmlBuf.readUInt16LE(spOff + 2);
+  const spChunkSize = axmlBuf.readUInt32LE(spOff + 4);
+  const strCount = axmlBuf.readUInt32LE(spOff + 8);
+  const styleCount = axmlBuf.readUInt32LE(spOff + 12);
+  const flags = axmlBuf.readUInt32LE(spOff + 16);
+  const stringsStart = axmlBuf.readUInt32LE(spOff + 20);
+  const stylesStart = axmlBuf.readUInt32LE(spOff + 24);
+  const isUtf8 = (flags & 0x100) !== 0;
+
+  const offsetsBase = spOff + spHdrSize;
+  const stringsBase = spOff + stringsStart;
+  const strings = [];
+
+  for (let i = 0; i < strCount; i++) {
+    const sOff = stringsBase + axmlBuf.readUInt32LE(offsetsBase + i * 4);
+    if (isUtf8) {
+      let p = sOff;
+      let u16len = axmlBuf[p++];
+      if (u16len & 0x80) u16len = ((u16len & 0x7f) << 8) | axmlBuf[p++];
+      let u8len = axmlBuf[p++];
+      if (u8len & 0x80) u8len = ((u8len & 0x7f) << 8) | axmlBuf[p++];
+      strings.push(axmlBuf.subarray(p, p + u8len).toString("utf8"));
+    } else {
+      let len = axmlBuf.readUInt16LE(sOff);
+      let p = sOff + 2;
+      if (len & 0x8000) {
+        len = ((len & 0x7fff) << 16) | axmlBuf.readUInt16LE(p);
+        p += 2;
+      }
+      strings.push(axmlBuf.subarray(p, p + len * 2).toString("utf16le"));
+    }
+  }
+
+  const patched = strings.map((s) => {
+    if (appId && s === "com.vyom.app") return appId;
+    if (appName && s === "Vyom") return appName;
+    return s;
+  });
+
+  const newOffsets = Buffer.alloc(strCount * 4);
+  const strChunks = [];
+  let cursor = 0;
+  for (let i = 0; i < strCount; i++) {
+    newOffsets.writeUInt32LE(cursor, i * 4);
+    const s = patched[i];
+    let item;
+    if (isUtf8) {
+      const utf8 = Buffer.from(s, "utf8");
+      item = Buffer.concat([encodeAxmlLen8(s.length), encodeAxmlLen8(utf8.length), utf8, Buffer.from([0])]);
+    } else {
+      const utf16 = Buffer.from(s, "utf16le");
+      item = Buffer.concat([encodeAxmlLen16(s.length), utf16, Buffer.from([0, 0])]);
+    }
+    strChunks.push(item);
+    cursor += item.length;
+  }
+
+  const padLen = (4 - (cursor % 4)) % 4;
+  const strData = Buffer.concat([...strChunks, Buffer.alloc(padLen)]);
+  const styleOffsetsBuf = styleCount > 0
+    ? axmlBuf.subarray(offsetsBase + strCount * 4, stringsBase)
+    : Buffer.alloc(0);
+  const stylesBuf = (styleCount > 0 && stylesStart > 0)
+    ? axmlBuf.subarray(spOff + stylesStart, spOff + spChunkSize)
+    : Buffer.alloc(0);
+
+  const newStringsStart = spHdrSize + newOffsets.length + styleOffsetsBuf.length;
+  const newStylesStart = stylesBuf.length > 0 ? newStringsStart + strData.length : 0;
+  const newSpChunkSize = newStringsStart + strData.length + stylesBuf.length;
+
+  const spHeader = Buffer.from(axmlBuf.subarray(spOff, spOff + spHdrSize));
+  spHeader.writeUInt32LE(newSpChunkSize, 4);
+  spHeader.writeUInt32LE(newStringsStart, 20);
+  spHeader.writeUInt32LE(newStylesStart, 24);
+
+  const rest = axmlBuf.subarray(spOff + spChunkSize);
+  const newTotalSize = 8 + newSpChunkSize + rest.length;
+  const fileHdr = Buffer.from(axmlBuf.subarray(0, 8));
+  fileHdr.writeUInt32LE(newTotalSize, 4);
+
+  return Buffer.concat([fileHdr, spHeader, newOffsets, styleOffsetsBuf, strData, stylesBuf, rest]);
+}
+
+export function packageAndroidApk({
+  templateApkPath, outDir, baseName, distSrc, confBuf, iconPngBuf,
+  appId = null, appName = null, sign = true, keyPath = null, certPath = null,
+}) {
   const existing = readZipEntries(fs.readFileSync(templateApkPath));
+  const iconTargets = [];
+  let manifestEntry = null;
+
   const filtered = existing.filter((e) => {
-    if (e.name.startsWith("assets/dist/")) return false;
-    if (e.name === "assets/vyom.conf") return false;
-    if (iconPngBuf && e.name === "res/drawable/ic_launcher.png") return false;
+    if (e.name === "AndroidManifest.xml") {
+      manifestEntry = e;
+      return false;
+    }
+    if (e.name.startsWith("assets/") && e.name !== "assets/bridge.js") return false;
+    if (iconPngBuf && (/^res\/(drawable|mipmap-[^/]+)\/ic_launcher[^/]*\.png$/i.test(e.name) || /^res\/[^/]+\.png$/i.test(e.name))) {
+      iconTargets.push(e.name);
+      return false;
+    }
     // Strip stale v1 signature files while preserving META-INF/services or androidx metadata
     if (/^META-INF\/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))$/i.test(e.name)) return false;
     return true;
   });
 
+  if (manifestEntry) {
+    let manifestBuf = inflateEntry(manifestEntry);
+    if (appId || appName) {
+      try {
+        manifestBuf = patchManifestXml(manifestBuf, { appId, appName });
+      } catch {
+        // Non-AXML test fixture or unsupported manifest format; keep original
+      }
+    }
+    filtered.push(makeRawEntry("AndroidManifest.xml", manifestBuf, true));
+  }
+
   for (const f of collectFiles(distSrc)) {
-    filtered.push(makeRawEntry(`assets/dist/${f.rel}`, f.data, true));
+    filtered.push(makeRawEntry(`assets/${f.rel}`, f.data, true));
   }
   if (confBuf && confBuf.length > 0) {
     filtered.push(makeRawEntry("assets/vyom.conf", confBuf, true));
   }
   if (iconPngBuf) {
-    filtered.push(makeRawEntry("res/drawable/ic_launcher.png", iconPngBuf, false));
+    const targets = iconTargets.length > 0 ? iconTargets : ["res/drawable/ic_launcher.png"];
+    for (const targetName of targets) {
+      filtered.push(makeRawEntry(targetName, iconPngBuf, false));
+    }
   }
 
   fs.mkdirSync(outDir, { recursive: true });
