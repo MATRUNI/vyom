@@ -203,6 +203,11 @@ static void activate_callback(GtkApplication *app, gpointer user_data)
     char *data_dir  = g_build_filename(g_get_user_data_dir(), app_id, "webview", NULL);
     char *cache_dir = g_build_filename(g_get_user_cache_dir(), app_id, "webview", NULL);
     WebKitNetworkSession *session = webkit_network_session_new(data_dir, cache_dir);
+    g_mkdir_with_parents(data_dir, 0700);
+    char *cookie_file = g_build_filename(data_dir, "cookies.sqlite", NULL);
+    WebKitCookieManager *cookies = webkit_network_session_get_cookie_manager(session);
+    webkit_cookie_manager_set_persistent_storage(cookies, cookie_file, WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE);
+    g_free(cookie_file);
     g_free(data_dir);
     g_free(cache_dir);
 
