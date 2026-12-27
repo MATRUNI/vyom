@@ -9,6 +9,7 @@ export default function Playground() {
   const [notifTitle, setNotifTitle] = useState("Vyom Alert");
   const [notifBody, setNotifBody] = useState("Native notification works!");
   const [winTitle, setWinTitle] = useState("Vyom Studio");
+  const [osDesc, setOsDesc] = useState("Tap a button below to inspect what it does and run it.");
   const [trayActive, setTrayActive] = useState(false);
   const [log, setLog] = useState("// Interactive native API playground ready.\n");
 
@@ -232,8 +233,114 @@ export default function Playground() {
                 >
                   {trayActive ? "Destroy Tray" : "Spawn Tray"}
                 </button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    const isFull = await window.vyom?.window?.isFullscreen?.();
+                    await window.vyom?.window?.setFullscreen?.(!isFull);
+                    writeLog("window.setFullscreen", !isFull);
+                  }}
+                >
+                  Toggle Fullscreen
+                </button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    const mons = await window.vyom?.window?.getMonitors?.();
+                    writeLog("window.getMonitors", mons);
+                  }}
+                >
+                  Monitors
+                </button>
+                <button
+                  className="btn"
+                  onClick={async () => {
+                    await window.vyom?.window?.requestUserAttention?.(false);
+                    writeLog("window.requestUserAttention", "sent");
+                  }}
+                >
+                  Attention
+                </button>
               </>
             )}
+          </div>
+        </div>
+
+        {/* OS & System */}
+        <div className="playground-card">
+          <div className="card-header">
+            <span className="card-title">OS &amp; System</span>
+            <span className="card-tag">vyom.os</span>
+          </div>
+          <div className="field-stack">
+            <div
+              className="input"
+              style={{ fontSize: "12px", lineHeight: 1.45, opacity: 0.9, height: "auto", padding: "8px 10px" }}
+            >
+              {osDesc}
+            </div>
+          </div>
+          <div className="btn-row">
+            <button
+              className="btn btn-primary"
+              onClick={async () => {
+                setOsDesc("System Info — vyom.os.info(): Returns platform, CPU arch, hostname, core count, RAM, and OS uptime.");
+                try {
+                  const info = await window.vyom?.os?.info?.();
+                  writeLog("os.info", info);
+                } catch (err) {
+                  writeLog("os.info ERR", err.message || err);
+                }
+              }}
+            >
+              System Info
+            </button>
+            <button
+              className="btn"
+              onClick={async () => {
+                setOsDesc("Memory — vyom.os.getMemory(): Returns total system RAM, free RAM, and app RSS bytes.");
+                try {
+                  const mem = await window.vyom?.os?.getMemory?.();
+                  writeLog("os.getMemory", mem);
+                } catch (err) {
+                  writeLog("os.getMemory ERR", err.message || err);
+                }
+              }}
+            >
+              Memory
+            </button>
+            <button
+              className="btn"
+              onClick={async () => {
+                setOsDesc("Uptime — vyom.os.uptime(): Returns system uptime in seconds since OS boot.");
+                try {
+                  const up = await window.vyom?.os?.uptime?.();
+                  writeLog("os.uptime", `${up} seconds`);
+                } catch (err) {
+                  writeLog("os.uptime ERR", err.message || err);
+                }
+              }}
+            >
+              Uptime
+            </button>
+            <button
+              className="btn"
+              onClick={async () => {
+                setOsDesc("Copy File — vyom.fs.copy(src, dst): Copies a file inside Vyom Scope (reads src, writes dst).");
+                try {
+                  const base = await window.vyom?.path?.getSpecial?.("localAppData");
+                  const dir = `${base}/com.vyom.app`;
+                  await window.vyom?.fs?.createDir?.(dir).catch(() => {});
+                  await window.vyom?.fs?.writeTextFile?.(`${dir}/vyom-copy.txt`, "Hello from Vyom fs.copy!", false);
+                  const res = await window.vyom?.fs?.copy?.(`${dir}/vyom-copy.txt`, `${dir}/copy-vyom-copy.txt`);
+                  writeLog("fs.copy", res);
+                } catch (err) {
+                  writeLog("fs.copy ERR", err.message || err);
+                }
+              }}
+            >
+              Copy File
+            </button>
           </div>
         </div>
       </div>

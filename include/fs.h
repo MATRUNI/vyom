@@ -18,6 +18,8 @@ void handle_fs_remove(const char *args, ipc_reply_t *reply);
 
 void handle_fs_rename(const char *args, ipc_reply_t *reply);
 
+void handle_fs_copy(const char *args, ipc_reply_t *reply);
+
 void handle_fs_get_drives(const char *args, ipc_reply_t *reply);
 
 void handle_fs_watch(const char *args, ipc_reply_t *reply);

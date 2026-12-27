@@ -341,6 +341,52 @@ void handle_fs_rename(const char *args, ipc_reply_t *reply)
 #endif
 }
 
+// 8b. Copy file (guarded by Vyom Scope)
+void handle_fs_copy(const char *args, ipc_reply_t *reply)
+{
+    char src[512] = {0};
+    char dst[512] = {0};
+    if (!json_get_string(args, "src", src, sizeof(src)) ||
+        !json_get_string(args, "dst", dst, sizeof(dst)))
+    {
+        ipc_reply_error(reply, "Missing 'src' or 'dst' parameter");
+        return;
+    }
+    if (!scope_allow_fs(src, false) || !scope_allow_fs(dst, true))
+    {
+        ipc_reply_error(reply, "Permission denied by Vyom Scope");
+        return;
+    }
+#ifdef _WIN32
+    wchar_t wsrc[512] = {0}, wdst[512] = {0};
+    MultiByteToWideChar(CP_UTF8, 0, src, -1, wsrc, 511);
+    MultiByteToWideChar(CP_UTF8, 0, dst, -1, wdst, 511);
+    if (CopyFileW(wsrc, wdst, FALSE))
+        ipc_reply_send(reply, "{\"success\": true}");
+    else
+        ipc_reply_error(reply, "Failed to copy file");
+#else
+    FILE *in = fopen(src, "rb");
+    if (!in) { ipc_reply_error(reply, "Failed to open source file"); return; }
+    FILE *out = fopen(dst, "wb");
+    if (!out) { fclose(in); ipc_reply_error(reply, "Failed to open destination file"); return; }
+
+    char buf[65536];
+    size_t n;
+    bool ok = true;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0)
+    {
+        if (fwrite(buf, 1, n, out) != n) { ok = false; break; }
+    }
+    if (ferror(in)) ok = false;
+    fclose(in);
+    if (fclose(out) != 0) ok = false;
+
+    if (ok) ipc_reply_send(reply, "{\"success\": true}");
+    else ipc_reply_error(reply, "Failed to copy file");
+#endif
+}
+
 // 9. Get Mounted Storage Drives / Disks
 void handle_fs_get_drives(const char *args, ipc_reply_t *reply) 
 {

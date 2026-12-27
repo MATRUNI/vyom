@@ -41,6 +41,7 @@ export interface VyomFsAPI {
   remove(path: string): Promise<{ success: boolean }>;
   rename(from: string, to: string): Promise<{ success: boolean }>;
   move(from: string, to: string): Promise<{ success: boolean }>;
+  copy(src: string, dst: string): Promise<{ success: boolean }>;
   getDrives(): Promise<Array<{ name: string; mount: string; totalBytes: number; freeBytes: number }>>;
   watch(path: string, options?: { recursive?: boolean }): Promise<{ watchId: number }>;
   unwatch(watchId: number): Promise<{ success: boolean }>;
@@ -92,6 +93,20 @@ export interface VyomAPI {
   vault: VyomVaultAPI;
   shell: {
     openExternal(url: string): Promise<boolean>;
+  };
+  os: {
+    info(): Promise<{
+      platform: "linux" | "windows" | "macos" | "android";
+      arch: "x64" | "arm64" | "arm" | "x86" | "unknown";
+      hostname: string;
+      cpus: number;
+      totalMem: number;
+      freeMem: number;
+      rssBytes: number;
+      uptimeSeconds: number;
+    }>;
+    getMemory(): Promise<{ totalMem: number; freeMem: number; rssBytes: number }>;
+    uptime(): Promise<number>;
   };
 }
 

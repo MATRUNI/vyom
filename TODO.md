@@ -108,11 +108,11 @@ This document tracks all completed milestones and outlines the comprehensive roa
   - `documents`
   - `downloads`
   - `temp` (`GetTempPathW` / `/tmp`)
-- [ ] **`os.getMemory()`**: Total system RAM vs resident set size (RSS) of Vyom process.
-- [ ] **`os.uptime()`**: System uptime in seconds.
+- [x] **`os.getMemory()`**: Total system RAM vs resident set size (RSS) of Vyom process.
+- [x] **`os.uptime()`**: System uptime in seconds.
 
 ### 3.3 Enhanced Filesystem Operations (`window.vyom.fs`)
-- [ ] **`fs.copy(src, dst)`**: Fast OS-level file copy (`CopyFileW` / `sendfile`).
+- [x] **`fs.copy(src, dst)`**: Fast OS-level file copy (`CopyFileW` / buffered copy).
 - [x] **`fs.rename(src, dst)`**: Atomic rename / move across filesystem boundaries.
 - [x] **`fs.watch(path, callback)`**: Live directory / file change watcher (`ReadDirectoryChangesW` / `inotify` / `FSEvents`).
 

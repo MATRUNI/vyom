@@ -58,6 +58,10 @@
 #define HASH_WIN_GET_MONITORS            0xa8ed2884u // wyhash32("vyom:window:get_monitors")
 #define HASH_PATH_GET_SPECIAL      0x084180b6u // wyhash32("vyom:path:get_special")
 #define HASH_PATH_GET_ALL          0x475cb045u // wyhash32("vyom:path:get_all")
+#define HASH_OS_INFO               0xb2d6f0cbu // wyhash32("vyom:os:info")
+#define HASH_OS_GET_MEMORY         0x4f99bb86u // wyhash32("vyom:os:get_memory")
+#define HASH_OS_UPTIME             0x7316f290u // wyhash32("vyom:os:uptime")
+#define HASH_FS_COPY               0xbb7ea79fu // wyhash32("vyom:fs:copy")
 #define HASH_FS_GET_DRIVES         0xd154a90cu // wyhash32("vyom:fs:get_drives")
 #define HASH_NOTIFICATION_SEND       0x7d521837u // wyhash32("vyom:notification:send")
 #define HASH_TRAY_CREATE             0x3c05eaf3u // wyhash32("vyom:tray:create")
@@ -235,6 +239,7 @@ app_command_fn lookup_command(const char *name)
         case HASH_FS_REMOVE:             return (app_command_fn)handle_fs_remove;
         case HASH_FS_RENAME: // rename and move are same operations under the hood
         case HASH_FS_MOVE:               return (app_command_fn)handle_fs_rename;
+        case HASH_FS_COPY:               return (app_command_fn)handle_fs_copy;
         case HASH_FS_WATCH:              return (app_command_fn)handle_fs_watch;
         case HASH_FS_UNWATCH:            return (app_command_fn)handle_fs_unwatch;
         case HASH_CLIPBOARD_WRITE_TEXT:  return (app_command_fn)handle_clipboard_write;
@@ -245,7 +250,10 @@ app_command_fn lookup_command(const char *name)
         case HASH_DIALOG_MESSAGE:        return (app_command_fn)handle_dialog_message;
         case HASH_DIALOG_CONFIRM:        return (app_command_fn)handle_dialog_confirm;
         case HASH_PATH_GET_SPECIAL:      return (app_command_fn)handle_path_get_special;
-        case HASH_PATH_GET_ALL:          return (app_command_fn)handle_path_get_all;              
+        case HASH_PATH_GET_ALL:          return (app_command_fn)handle_path_get_all;
+        case HASH_OS_INFO:               return (app_command_fn)handle_os_info;
+        case HASH_OS_GET_MEMORY:         return (app_command_fn)handle_os_get_memory;
+        case HASH_OS_UPTIME:             return (app_command_fn)handle_os_uptime;              
         case HASH_FS_GET_DRIVES:         return (app_command_fn)handle_fs_get_drives;
         case HASH_NOTIFICATION_SEND:     return (app_command_fn)handle_notification_send;
         case HASH_TRAY_CREATE:           return (app_command_fn)handle_tray_create;

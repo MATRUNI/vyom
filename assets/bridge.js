@@ -377,6 +377,12 @@ window.vyom = {
       return typeof res === "string" ? JSON.parse(res) : res;
     },
 
+    // 9b. Copy file
+    copy: async (src, dst) => {
+      const res = await window.vyom.invoke("vyom:fs:copy", { src, dst });
+      return typeof res === "string" ? JSON.parse(res) : res;
+    },
+
     // 10. Get all mounted storage drives / disks
     getDrives: async () => {
       const res = await window.vyom.invoke("vyom:fs:get_drives");
@@ -427,6 +433,22 @@ window.vyom = {
       const res = await window.vyom.invoke("vyom:shell:open_external", { url });
       const parsed = typeof res === "string" ? JSON.parse(res) : res;
       return Boolean(parsed && parsed.ok);
+    }
+  },
+
+  os: {
+    info: async () => {
+      const res = await window.vyom.invoke("vyom:os:info");
+      return typeof res === "string" ? JSON.parse(res) : res;
+    },
+    getMemory: async () => {
+      const res = await window.vyom.invoke("vyom:os:get_memory");
+      return typeof res === "string" ? JSON.parse(res) : res;
+    },
+    uptime: async () => {
+      const res = await window.vyom.invoke("vyom:os:uptime");
+      const parsed = typeof res === "string" ? JSON.parse(res) : res;
+      return Number(parsed?.uptimeSeconds || 0);
     }
   },
 };
