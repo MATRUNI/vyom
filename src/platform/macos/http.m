@@ -53,7 +53,7 @@ bool platform_http_request(
         [task resume];
         dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout_ms + 2000) * NSEC_PER_MSEC));
 
-        out->duration_ms = (uint64_t)(-[[t0 timeIntervalSinceNow]] * 1000.0);
+        out->duration_ms = (uint64_t)(-[t0 timeIntervalSinceNow] * 1000.0);
         if ([respObj isKindOfClass:[NSHTTPURLResponse class]]) {
             NSHTTPURLResponse *httpResp = (NSHTTPURLResponse *)respObj;
             out->status = (int)httpResp.statusCode;

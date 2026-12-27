@@ -20,6 +20,8 @@ static void win_add_header(const char *key, const char *val, void *ctx)
     WinHttpAddRequestHeaders(wctx->hRequest, wline, (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
 }
 
+static HINTERNET g_win_http_session = NULL;
+
 bool platform_http_request(
     const char *method,
     const char *url,
@@ -46,13 +48,16 @@ bool platform_http_request(
         return false;
     }
 
-    HINTERNET hSession = WinHttpOpen(L"Vyom/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!hSession) { out->error = _strdup("WinHttpOpen failed"); return false; }
+    if (!g_win_http_session)
+    {
+        g_win_http_session = WinHttpOpen(L"Vyom/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                                         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    }
+    if (!g_win_http_session) { out->error = _strdup("WinHttpOpen failed"); return false; }
 
-    WinHttpSetTimeouts(hSession, timeout_ms, timeout_ms, timeout_ms, timeout_ms);
-    HINTERNET hConnect = WinHttpConnect(hSession, host, uc.nPort, 0);
-    if (!hConnect) { WinHttpCloseHandle(hSession); out->error = _strdup("WinHttpConnect failed"); return false; }
+    WinHttpSetTimeouts(g_win_http_session, timeout_ms, timeout_ms, timeout_ms, timeout_ms);
+    HINTERNET hConnect = WinHttpConnect(g_win_http_session, host, uc.nPort, 0);
+    if (!hConnect) { out->error = _strdup("WinHttpConnect failed"); return false; }
 
     wchar_t wmethod[16] = {0};
     MultiByteToWideChar(CP_UTF8, 0, method && *method ? method : "GET", -1, wmethod, 15);
@@ -61,7 +66,7 @@ bool platform_http_request(
                                             WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
     if (!hRequest)
     {
-        WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession);
+        WinHttpCloseHandle(hConnect);
         out->error = _strdup("WinHttpOpenRequest failed");
         return false;
     }
@@ -77,7 +82,7 @@ bool platform_http_request(
     {
         out->duration_ms = (uint64_t)(GetTickCount64() - t0);
         out->error = _strdup("HTTP request failed");
-        WinHttpCloseHandle(hRequest); WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession);
+        WinHttpCloseHandle(hRequest); WinHttpCloseHandle(hConnect);
         return false;
     }
 
@@ -108,6 +113,5 @@ bool platform_http_request(
     out->duration_ms = (uint64_t)(GetTickCount64() - t0);
     WinHttpCloseHandle(hRequest);
     WinHttpCloseHandle(hConnect);
-    WinHttpCloseHandle(hSession);
     return true;
 }
