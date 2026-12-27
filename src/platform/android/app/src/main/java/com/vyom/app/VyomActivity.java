@@ -497,4 +497,59 @@ public class VyomActivity extends Activity
             return null;
         }
     }
+
+    public String[] onHttpRequest(String method, String urlStr, String headersJson, String body, int timeoutMs) {
+        long t0 = System.currentTimeMillis();
+        java.net.HttpURLConnection conn = null;
+        try {
+            java.net.URL url = new java.net.URL(urlStr);
+            conn = (java.net.HttpURLConnection) url.openConnection();
+            conn.setRequestMethod(method);
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+
+            if (headersJson != null && !headersJson.isEmpty()) {
+                JSONObject hdrs = new JSONObject(headersJson);
+                java.util.Iterator<String> keys = hdrs.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next();
+                    conn.setRequestProperty(k, hdrs.optString(k, ""));
+                }
+            }
+
+            if (body != null && !body.isEmpty() && !method.equals("GET") && !method.equals("HEAD")) {
+                conn.setDoOutput(true);
+                byte[] outBytes = body.getBytes(StandardCharsets.UTF_8);
+                try (java.io.OutputStream os = conn.getOutputStream()) {
+                    os.write(outBytes);
+                }
+            }
+
+            int status = conn.getResponseCode();
+            InputStream is = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+            String respBody = "";
+            if (is != null) {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
+                respBody = new String(baos.toByteArray(), StandardCharsets.UTF_8);
+                is.close();
+            }
+
+            JSONObject respHdrs = new JSONObject();
+            for (java.util.Map.Entry<String, java.util.List<String>> e : conn.getHeaderFields().entrySet()) {
+                if (e.getKey() != null && e.getValue() != null && !e.getValue().isEmpty()) {
+                    respHdrs.put(e.getKey(), e.getValue().get(0));
+                }
+            }
+            long dur = System.currentTimeMillis() - t0;
+            return new String[]{ String.valueOf(status), String.valueOf(dur), respHdrs.toString(), respBody, "" };
+        } catch (Exception e) {
+            long dur = System.currentTimeMillis() - t0;
+            return new String[]{ "0", String.valueOf(dur), "{}", "", e.getMessage() != null ? e.getMessage() : "HTTP error" };
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
 }

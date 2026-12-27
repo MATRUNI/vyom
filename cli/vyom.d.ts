@@ -108,6 +108,21 @@ export interface VyomAPI {
     getMemory(): Promise<{ totalMem: number; freeMem: number; rssBytes: number }>;
     uptime(): Promise<number>;
   };
+  http: {
+    request(options: {
+      url: string;
+      method?: string;
+      headers?: Record<string, string>;
+      body?: string;
+      timeoutMs?: number;
+    }): Promise<{
+      status: number;
+      durationMs: number;
+      headers: Record<string, string>;
+      body: string;
+      error: string | null;
+    }>;
+  };
 }
 
 declare global {

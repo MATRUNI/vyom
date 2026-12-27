@@ -451,4 +451,11 @@ window.vyom = {
       return Number(parsed?.uptimeSeconds || 0);
     }
   },
+
+  http: {
+    request: async (options = {}) => {
+      const res = await window.vyom.invoke("vyom:http:request", options);
+      return typeof res === "string" ? JSON.parse(res) : res;
+    }
+  },
 };

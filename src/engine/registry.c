@@ -10,6 +10,7 @@
 #include "json_util.h"
 #include "vault.h"
 #include "scope.h"
+#include "http.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -62,6 +63,7 @@
 #define HASH_OS_GET_MEMORY         0x4f99bb86u // wyhash32("vyom:os:get_memory")
 #define HASH_OS_UPTIME             0x7316f290u // wyhash32("vyom:os:uptime")
 #define HASH_FS_COPY               0xbb7ea79fu // wyhash32("vyom:fs:copy")
+#define HASH_HTTP_REQUEST          0xbe5f841bu // wyhash32("vyom:http:request")
 #define HASH_FS_GET_DRIVES         0xd154a90cu // wyhash32("vyom:fs:get_drives")
 #define HASH_NOTIFICATION_SEND       0x7d521837u // wyhash32("vyom:notification:send")
 #define HASH_TRAY_CREATE             0x3c05eaf3u // wyhash32("vyom:tray:create")
@@ -271,6 +273,7 @@ app_command_fn lookup_command(const char *name)
         case HASH_VAULT_KEYS:            return (app_command_fn)handle_vault_keys;
         case HASH_VAULT_CLEAR:           return (app_command_fn)handle_vault_clear;
         case HASH_SHELL_OPEN_EXTERNAL:   return (app_command_fn)handle_shell_open_external;
+        case HASH_HTTP_REQUEST:          return (app_command_fn)handle_http_request;
         default:
         {
             // User commands (search 64-slot cmd_table)

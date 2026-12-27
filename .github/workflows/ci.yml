@@ -70,7 +70,7 @@ jobs:
       - name: Install GTK4, WebKitGTK 6.0 & Packaging Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev desktop-file-utils libsecret-1-dev
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev desktop-file-utils libsecret-1-dev libsoup-3.0
 
       - name: Setup Node.js for Frontend
         uses: actions/setup-node@v4
