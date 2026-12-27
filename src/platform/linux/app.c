@@ -378,28 +378,31 @@ static void register_linux_protocol(const app_config_t *config)
     char cwd[1024] = {0};
     if (!getcwd(cwd, sizeof(cwd))) cwd[0] = '\0';
 
-    FILE *fp = fopen(desktop_path, "w");
-    if (fp) {
-        fprintf(fp,
-            "[Desktop Entry]\n"
-            "Type=Application\n"
-            "Name=%s\n"
-            "Exec=\"%s\" %%u\n"
-            "%s%s%s"
-            "MimeType=x-scheme-handler/%s;\n"
-            "NoDisplay=true\n",
-            name, exe,
-            cwd[0] ? "Path=" : "", cwd[0] ? cwd : "", cwd[0] ? "\n" : "",
-            config->protocol);
-        fclose(fp);
-
-        char *cmd = g_strdup_printf(
-            "sh -c 'xdg-mime default \"%s\" \"x-scheme-handler/%s\"; update-desktop-database \"%s\" >/dev/null 2>&1 || true'",
-            desktop_name, config->protocol, apps_dir);
-        g_spawn_command_line_async(cmd, NULL);
-        g_free(cmd);
+    if (access(desktop_path, F_OK) != 0)
+    {
+        FILE *fp = fopen(desktop_path, "w");
+        if (fp) 
+        {
+            fprintf(fp,
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Name=%s\n"
+                "Exec=\"%s\" %%u\n"
+                "%s%s%s"
+                "StartupWMClass=%s\n"
+                "MimeType=x-scheme-handler/%s;\n"
+                "NoDisplay=true\n",
+                name, exe,
+                cwd[0] ? "Path=" : "", cwd[0] ? cwd : "", cwd[0] ? "\n" : "",
+                app_id, config->protocol);
+            fclose(fp);
+        }
     }
-
+    char *cmd = g_strdup_printf(
+        "sh -c 'xdg-mime default \"%s\" \"x-scheme-handler/%s\"; update-desktop-database \"%s\" >/dev/null 2>&1 || true'",
+        desktop_name, config->protocol, apps_dir);
+    g_spawn_command_line_async(cmd, NULL);
+    g_free(cmd);
     g_free(desktop_path);
     g_free(apps_dir);
 }
