@@ -6,7 +6,33 @@
 struct ipc_reply 
 {
     void (^replyHandler)(id _Nullable reply, NSString * _Nullable errorMessage);
+    void *retainedBlock;
 };
+
+ipc_reply_t* ipc_reply_retain(ipc_reply_t *reply)
+{
+    if (!reply || !reply->replyHandler) return NULL;
+    ipc_reply_t *copy = calloc(1, sizeof(ipc_reply_t));
+    if (!copy) return NULL;
+    copy->retainedBlock = (void *)CFBridgingRetain([reply->replyHandler copy]);
+    copy->replyHandler = (__bridge void (^)(id, NSString *))copy->retainedBlock;
+    return copy;
+}
+
+void ipc_reply_release(ipc_reply_t *reply)
+{
+    if (!reply) return;
+    if (reply->retainedBlock) CFRelease(reply->retainedBlock);
+    free(reply);
+}
+
+void platform_dispatch_main(void (*fn)(void *ctx), void *ctx)
+{
+    if (!fn) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        fn(ctx);
+    });
+}
 
 void ipc_reply_send(ipc_reply_t *reply, const char *json_response) 
 {

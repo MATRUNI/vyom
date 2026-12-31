@@ -37,7 +37,7 @@ static void collect_resp_header(const char *name, const char *value, gpointer us
     g_string_append_c(gs, '"');
 }
 
-static SoupSession *g_http_session = NULL;
+static _Thread_local SoupSession *tl_http_session = NULL;
 
 bool platform_http_request(const char *method, const char *url, const char *headers_json, const char *body, int timeout_ms, vyom_http_response_t *out)
 {
@@ -45,9 +45,9 @@ bool platform_http_request(const char *method, const char *url, const char *head
     memset(out, 0, sizeof(*out));
 
     gint64 t0 = g_get_monotonic_time();
-    if (!g_http_session) g_http_session = soup_session_new();
+    if (!tl_http_session) tl_http_session = soup_session_new();
     guint timeout_sec = (guint)((timeout_ms + 999) / 1000);
-    soup_session_set_timeout(g_http_session, timeout_sec);
+    soup_session_set_timeout(tl_http_session, timeout_sec);
 
     SoupMessage *msg = soup_message_new(method && *method ? method : "GET", url);
     if (!msg)
@@ -68,7 +68,7 @@ bool platform_http_request(const char *method, const char *url, const char *head
     }
 
     GError *err = NULL;
-    GBytes *resp_bytes = soup_session_send_and_read(g_http_session, msg, NULL, &err);
+    GBytes *resp_bytes = soup_session_send_and_read(tl_http_session, msg, NULL, &err);
     out->duration_ms = (uint64_t)((g_get_monotonic_time() - t0) / 1000);
     out->status = (int)soup_message_get_status(msg);
 

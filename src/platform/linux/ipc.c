@@ -18,6 +18,45 @@ void ipc_reply_error(ipc_reply_t *reply, const char *error_message)
     webkit_script_message_reply_return_error_message(reply->webkit_reply, error_message);
 }
 
+ipc_reply_t* ipc_reply_retain(ipc_reply_t *reply)
+{
+    if (!reply) return NULL;
+    ipc_reply_t *copy = g_new(ipc_reply_t, 1);
+    copy->ctx = g_object_ref(reply->ctx);
+    copy->webkit_reply = webkit_script_message_reply_ref(reply->webkit_reply);
+    return copy;
+}
+
+void ipc_reply_release(ipc_reply_t *reply)
+{
+    if (!reply) return;
+    if (reply->ctx) g_object_unref(reply->ctx);
+    if (reply->webkit_reply) webkit_script_message_reply_unref(reply->webkit_reply);
+    g_free(reply);
+}
+
+typedef struct {
+    void (*fn)(void *ctx);
+    void *ctx;
+} linux_dispatch_t;
+
+static gboolean linux_dispatch_trampoline(gpointer data)
+{
+    linux_dispatch_t *d = (linux_dispatch_t *)data;
+    if (d && d->fn) d->fn(d->ctx);
+    g_free(d);
+    return G_SOURCE_REMOVE;
+}
+
+void platform_dispatch_main(void (*fn)(void *ctx), void *ctx)
+{
+    if (!fn) return;
+    linux_dispatch_t *d = g_new(linux_dispatch_t, 1);
+    d->fn = fn;
+    d->ctx = ctx;
+    g_idle_add(linux_dispatch_trampoline, d);
+}
+
 
 static gboolean on_script_message(WebKitUserContentManager *manager, JSCValue *message,WebKitScriptMessageReply *reply, gpointer user_data)
 {

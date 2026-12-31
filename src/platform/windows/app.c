@@ -330,6 +330,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         return 0;
     switch (uMsg)
     {
+        case WM_VYOM_DISPATCH:
+        {
+            void (*fn)(void *) = (void (*)(void *))wParam;
+            if (fn) fn((void *)lParam);
+            return 0;
+        }
         case WM_COPYDATA:
         {
             COPYDATASTRUCT *cds = (COPYDATASTRUCT *)lParam;

@@ -21,6 +21,15 @@ static void win_add_header(const char *key, const char *val, void *ctx)
 }
 
 static HINTERNET g_win_http_session = NULL;
+static INIT_ONCE g_win_http_once = INIT_ONCE_STATIC_INIT;
+
+static BOOL CALLBACK win_http_init_once(PINIT_ONCE once, PVOID param, PVOID *ctx)
+{
+    (void)once; (void)param; (void)ctx;
+    g_win_http_session = WinHttpOpen(L"Vyom/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    return TRUE;
+}
 
 bool platform_http_request(
     const char *method,
@@ -48,11 +57,7 @@ bool platform_http_request(
         return false;
     }
 
-    if (!g_win_http_session)
-    {
-        g_win_http_session = WinHttpOpen(L"Vyom/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                                         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    }
+    InitOnceExecuteOnce(&g_win_http_once, win_http_init_once, NULL, NULL);
     if (!g_win_http_session) { out->error = _strdup("WinHttpOpen failed"); return false; }
 
     WinHttpSetTimeouts(g_win_http_session, timeout_ms, timeout_ms, timeout_ms, timeout_ms);

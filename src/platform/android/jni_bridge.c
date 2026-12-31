@@ -374,6 +374,24 @@ void ipc_reply_error(ipc_reply_t *reply, const char *error_message)
     if (reply) send_reply(reply->req_id, error_message, JNI_TRUE);
 }
 
+ipc_reply_t* ipc_reply_retain(ipc_reply_t *reply)
+{
+    if (!reply) return NULL;
+    ipc_reply_t *copy = malloc(sizeof(ipc_reply_t));
+    if (copy) *copy = *reply;
+    return copy;
+}
+
+void ipc_reply_release(ipc_reply_t *reply)
+{
+    free(reply);
+}
+
+void platform_dispatch_main(void (*fn)(void *ctx), void *ctx)
+{
+    if (fn) fn(ctx);
+}
+
 void platform_app_emit(const char *event, const char *json_data)
 {
     if (!g_activity || !g_on_event_mid || !event) return;

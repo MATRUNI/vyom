@@ -1,5 +1,6 @@
 #include "http.h"
 #include "json_util.h"
+#include "worker.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -105,6 +106,74 @@ static const char* find_headers_slice(const char *args)
     return (*p == '{') ? p : NULL;
 }
 
+typedef struct {
+    ipc_reply_t *reply;
+    char         url[2048];
+    char         method[16];
+    int          timeout_ms;
+    char        *args_copy;
+    char        *body_buf;
+    char        *json_out;
+} http_async_job_t;
+
+static void http_finish_on_main(void *ctx)
+{
+    http_async_job_t *job = (http_async_job_t *)ctx;
+    if (!job) return;
+    if (job->json_out)
+        ipc_reply_send(job->reply, job->json_out);
+    else
+        ipc_reply_error(job->reply, "Out of memory");
+    ipc_reply_release(job->reply);
+    free(job->json_out);
+    free(job->args_copy);
+    free(job->body_buf);
+    free(job);
+}
+
+static void http_run_worker(void *ctx)
+{
+    http_async_job_t *job = (http_async_job_t *)ctx;
+    const char *headers_slice = find_headers_slice(job->args_copy);
+    vyom_http_response_t res = {0};
+    platform_http_request(
+        job->method, job->url,
+        headers_slice ? headers_slice : "{}",
+        job->body_buf, job->timeout_ms, &res
+    );
+
+    const char *hdrs = (res.headers_json && res.headers_json[0] == '{') ? res.headers_json : "{}";
+    const char *bptr = res.body ? res.body : "";
+    size_t blen = res.body ? res.body_len : 0;
+    const char *eptr = res.error ? res.error : "";
+    size_t elen = strlen(eptr);
+
+    size_t total = 160 + strlen(hdrs) + json_escaped_len(bptr, blen) + json_escaped_len(eptr, elen);
+    char *json = malloc(total);
+    if (json)
+    {
+        size_t pos = (size_t)sprintf(
+            json, "{\"status\":%d,\"durationMs\":%llu,\"headers\":%s,\"body\":\"",
+            res.status, (unsigned long long)res.duration_ms, hdrs
+        );
+        pos += json_write_escaped(json + pos, bptr, blen);
+        if (elen > 0)
+        {
+            pos += (size_t)sprintf(json + pos, "\",\"error\":\"");
+            pos += json_write_escaped(json + pos, eptr, elen);
+            pos += (size_t)sprintf(json + pos, "\"}");
+        }
+        else
+        {
+            pos += (size_t)sprintf(json + pos, "\",\"error\":null}");
+        }
+        json[pos] = '\0';
+        job->json_out = json;
+    }
+    vyom_http_response_free(&res);
+    platform_dispatch_main(http_finish_on_main, job);
+}
+
 void handle_http_request(const char *args, ipc_reply_t *reply)
 {
     char url[2048] = {0};
@@ -119,61 +188,41 @@ void handle_http_request(const char *args, ipc_reply_t *reply)
         return;
     }
 
-    char method[16] = "GET";
-    json_get_string(args, "method", method, sizeof(method));
-    for (int i = 0; method[i]; i++) method[i] = (char)toupper((unsigned char)method[i]);
+    http_async_job_t *job = calloc(1, sizeof(http_async_job_t));
+    if (!job) { ipc_reply_error(reply, "Out of memory"); return; }
+
+    job->reply = ipc_reply_retain(reply);
+    if (!job->reply) { free(job); ipc_reply_error(reply, "IPC retain failed"); return; }
+
+    snprintf(job->url, sizeof(job->url), "%s", url);
+    snprintf(job->method, sizeof(job->method), "GET");
+    json_get_string(args, "method", job->method, sizeof(job->method));
+    for (int i = 0; job->method[i]; i++) job->method[i] = (char)toupper((unsigned char)job->method[i]);
 
     uint64_t tmo = json_get_uint64(args, "timeoutMs", 15000);
     if (tmo < 100) tmo = 100;
     if (tmo > 120000) tmo = 120000;
+    job->timeout_ms = (int)tmo;
 
-    char *body_buf = malloc(65536);
-    const char *body_ptr = NULL;
-    if (body_buf)
+    if (args && strstr(args, "\"headers\""))
     {
-        body_buf[0] = '\0';
-        if (json_get_string(args, "body", body_buf, 65536))
-            body_ptr = body_buf;
+        size_t alen = strlen(args);
+        job->args_copy = malloc(alen + 1);
+        if (job->args_copy) memcpy(job->args_copy, args, alen + 1);
+    }
+    if (args && strstr(args, "\"body\""))
+    {
+        job->body_buf = malloc(65536);
+        if (job->body_buf)
+        {
+            job->body_buf[0] = '\0';
+            if (!json_get_string(args, "body", job->body_buf, 65536))
+            {
+                free(job->body_buf);
+                job->body_buf = NULL;
+            }
+        }
     }
 
-    const char *headers_slice = find_headers_slice(args);
-    vyom_http_response_t res = {0};
-    platform_http_request(method, url, headers_slice ? headers_slice : "{}", body_ptr, (int)tmo, &res);
-    free(body_buf);
-
-    const char *hdrs = (res.headers_json && res.headers_json[0] == '{') ? res.headers_json : "{}";
-    const char *bptr = res.body ? res.body : "";
-    size_t blen = res.body ? res.body_len : 0;
-    const char *eptr = res.error ? res.error : "";
-    size_t elen = strlen(eptr);
-
-    size_t total = 160 + strlen(hdrs) + json_escaped_len(bptr, blen) + json_escaped_len(eptr, elen);
-    char *json = malloc(total);
-    if (!json)
-    {
-        vyom_http_response_free(&res);
-        ipc_reply_error(reply, "Out of memory");
-        return;
-    }
-
-    size_t pos = (size_t)sprintf(
-        json, "{\"status\":%d,\"durationMs\":%llu,\"headers\":%s,\"body\":\"",
-        res.status, (unsigned long long)res.duration_ms, hdrs
-    );
-    pos += json_write_escaped(json + pos, bptr, blen);
-    if (elen > 0)
-    {
-        pos += (size_t)sprintf(json + pos, "\",\"error\":\"");
-        pos += json_write_escaped(json + pos, eptr, elen);
-        pos += (size_t)sprintf(json + pos, "\"}");
-    }
-    else
-    {
-        pos += (size_t)sprintf(json + pos, "\",\"error\":null}");
-    }
-    json[pos] = '\0';
-
-    ipc_reply_send(reply, json);
-    free(json);
-    vyom_http_response_free(&res);
+    worker_submit(http_run_worker, job);
 }

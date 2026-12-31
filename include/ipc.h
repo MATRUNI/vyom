@@ -14,5 +14,8 @@ void windows_ipc_init(ICoreWebView2 *webview);
 
 void ipc_reply_send(ipc_reply_t *reply, const char *json_response);
 void ipc_reply_error(ipc_reply_t *reply, const char *error_message);
+ipc_reply_t* ipc_reply_retain(ipc_reply_t *reply);
+void ipc_reply_release(ipc_reply_t *reply);
+void platform_dispatch_main(void (*fn)(void *ctx), void *ctx);
 
 #endif

@@ -8,6 +8,7 @@
 #define TRAY_CMD_BASE 5000
 #define WM_PROCESS_EVENT (WM_APP + 2)
 #define WM_FS_EVENT (WM_APP + 2)
+#define WM_VYOM_DISPATCH (WM_APP + 3)
 extern HWND g_hwnd;
 extern int g_min_width;
 extern int g_min_height;

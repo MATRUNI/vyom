@@ -3,11 +3,32 @@
 #include <stdio.h>
 
 #include "ipc.h"
+#include "internal.h"
 #include "registry.h"
 struct ipc_reply {
     int id;
     ICoreWebView2 *webview;
 };
+
+ipc_reply_t* ipc_reply_retain(ipc_reply_t *reply)
+{
+    if (!reply) return NULL;
+    ipc_reply_t *copy = malloc(sizeof(ipc_reply_t));
+    if (copy) *copy = *reply;
+    return copy;
+}
+
+void ipc_reply_release(ipc_reply_t *reply)
+{
+    free(reply);
+}
+
+void platform_dispatch_main(void (*fn)(void *ctx), void *ctx)
+{
+    if (!fn) return;
+    if (g_hwnd) PostMessageW(g_hwnd, WM_VYOM_DISPATCH, (WPARAM)fn, (LPARAM)ctx);
+    else fn(ctx);
+}
 
 static HRESULT STDMETHODCALLTYPE dummy_QueryInterface(void *This, REFIID riid, void **ppv) {
     (void)This; (void)riid; *ppv = This; return S_OK;

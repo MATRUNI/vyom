@@ -68,7 +68,13 @@
 | `window.vyom.window.minimize()` | `vyom:window:minimize` | `0x0d48ed56u` | `handle_win_minimize` | `src/engine/registry.c` |
 | `window.vyom.window.toggleMaximize()` | `vyom:window:toggle_maximize` | `0xfe1b2c5bu` | `handle_win_toggle_max` | `src/engine/registry.c` |
 | `window.vyom.window.close()` | `vyom:window:close` | `0xafd91676u` | `handle_win_close` | `src/engine/registry.c` |
-| `window.vyom.window.startDrag()` | `vyom:window:start_drag` | `0x018bb464u` | `handle_win_start_drag` | `src/engine/registry.c` |
+| `window.vyom.window.startDrag()` | `vyom:window:start_drag` | `0x018bb464u` | `handle_window_start_drag` | `src/engine/window.c` |
+| `window.vyom.window.startResize(edge)` | `vyom:window:start_resize` | `0xd99d3ff6u` | `handle_window_start_resize` | `src/engine/window.c` |
+| `window.vyom.window.setFullscreen(flag)` | `vyom:window:set_fullscreen` | `0x03ba1f4fu` | `handle_window_set_fullscreen` | `src/engine/window.c` |
+| `window.vyom.window.isFullscreen()` | `vyom:window:is_fullscreen` | `0x362df98cu` | `handle_window_is_fullscreen` | `src/engine/window.c` |
+| `window.vyom.window.setFocus()` | `vyom:window:set_focus` | `0x0e96328bu` | `handle_window_set_focus` | `src/engine/window.c` |
+| `window.vyom.window.requestUserAttention(crit)` | `vyom:window:request_user_attention` | `0x2e69c644u` | `handle_window_request_user_attention` | `src/engine/window.c` |
+| `window.vyom.window.getMonitors()` | `vyom:window:get_monitors` | `0xa8ed2884u` | `handle_window_get_monitors` | `src/engine/window.c` |
 | `window.vyom.dialog.openFile(options)` | `vyom:dialog:open_file` | `0x8f8202e3u` | `handle_dialog_open_file` | `src/engine/registry.c` |
 | `window.vyom.dialog.saveFile(options)` | `vyom:dialog:save_file` | `0x148805c7u` | `handle_dialog_save_file` | `src/engine/registry.c` |
 | `window.vyom.fs.fileInfo(path)` | `vyom:fs:file_info` | `0x2bfcb39bu` | `handle_fs_file_info` | `src/engine/fs.c` |
@@ -79,7 +85,12 @@
 | `window.vyom.fs.createDir(path)` | `vyom:fs:create_dir` | `0xedad688au` | `handle_fs_create_dir` | `src/engine/fs.c` |
 | `window.vyom.fs.remove(path)` | `vyom:fs:remove` | `0x1354a270u` | `handle_fs_remove` | `src/engine/fs.c` |
 | `window.vyom.fs.rename(oldPath, newPath)` | `vyom:fs:rename` | `0x9462544eu` | `handle_fs_rename` | `src/engine/fs.c` |
-| `window.vyom.fs.move(srcPath, dstPath)` | `vyom:fs:move` | `0xae3da64du` | `handle_fs_move` | `src/engine/fs.c` |
+| `window.vyom.fs.move(srcPath, dstPath)` | `vyom:fs:move` | `0xae3da64du` | `handle_fs_rename` | `src/engine/fs.c` |
+| `window.vyom.fs.copy(src, dst)` | `vyom:fs:copy` | `0xbb7ea79fu` | `handle_fs_copy` | `src/engine/fs.c` |
+| `window.vyom.os.info()` | `vyom:os:info` | `0xb2d6f0cbu` | `handle_os_info` | `src/engine/native_path.c` |
+| `window.vyom.os.getMemory()` | `vyom:os:get_memory` | `0x4f99bb86u` | `handle_os_get_memory` | `src/engine/native_path.c` |
+| `window.vyom.os.uptime()` | `vyom:os:uptime` | `0x7316f290u` | `handle_os_uptime` | `src/engine/native_path.c` |
+| `window.vyom.http.request(options)` | `vyom:http:request` | `0xbe5f841bu` | `handle_http_request` | `src/engine/http.c` |
 | `window.vyom.clipboard.writeText(text)` | `vyom:clipboard:write_text` | `0xfd14bb60u` | `handle_clipboard_write` | `src/engine/clipboard.c` |
 | `window.vyom.clipboard.readText()` | `vyom:clipboard:read_text` | `0x989ead8eu` | `handle_clipboard_read` | `src/engine/clipboard.c` |
 | `window.vyom.clipboard.clear()` | `vyom:clipboard:clear` | `0x8eee9d42u` | `handle_clipboard_clear` | `src/engine/clipboard.c` |
@@ -119,6 +130,33 @@ document.querySelector(".titlebar").addEventListener("mousedown", (e) => {
     window.vyom.window.startDrag();
   }
 });
+```
+
+### `startResize(edge)`
+Initiates an interactive OS window resize drag from a frameless border/corner (`"n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw"`).
+```javascript
+await window.vyom.window.startResize("se");
+```
+
+### `setFullscreen(fullscreen)` & `isFullscreen()`
+Toggles or queries native fullscreen mode.
+```javascript
+await window.vyom.window.setFullscreen(true);
+const full = await window.vyom.window.isFullscreen();
+```
+
+### `setFocus()` & `requestUserAttention(critical)`
+Focuses the active window or flashes the taskbar/dock icon.
+```javascript
+await window.vyom.window.setFocus();
+await window.vyom.window.requestUserAttention(false);
+```
+
+### `getMonitors()`
+Returns connected display geometries, DPI scale factors, and primary monitor flag.
+```javascript
+const monitors = await window.vyom.window.getMonitors();
+// [{ name: "HDMI-A-1", x: 0, y: 0, width: 1920, height: 1080, scale: 1, primary: true }]
 ```
 
 ---
@@ -281,6 +319,13 @@ await window.vyom.fs.remove("temp_dir");
   - `path` *(string)*: Path to remove.
 - **Returns**: `Promise<{ success: boolean }>`
 
+### `copy(src, dst)`
+Copies a file natively (`CopyFileW` on Windows, buffered stream on POSIX), guarded by Vyom Scope (`src` read + `dst` write).
+```javascript
+await window.vyom.fs.copy("source.json", "backup.json");
+```
+- **Returns**: `Promise<{ success: boolean }>`
+
 ---
 
 ## 6. Extending Vyom: Adding Custom C Commands
@@ -332,4 +377,53 @@ const unlisten = window.vyom.on("download_progress", (data) => {
 // To stop listening later:
 unlisten();
 ```
+
+---
+
+## 8. OS & System Telemetry (`window.vyom.os`)
+
+### `info()`
+Returns host platform, CPU architecture, hostname, core count, RAM, app RSS, and uptime.
+```javascript
+const sys = await window.vyom.os.info();
+// { platform: "linux" | "windows" | "macos" | "android", arch: "x64" | "arm64", hostname, cpus, totalMem, freeMem, rssBytes, uptimeSeconds }
+```
+
+### `getMemory()`
+Returns system RAM and current Vyom process RSS memory in bytes.
+```javascript
+const mem = await window.vyom.os.getMemory();
+// { totalMem, freeMem, rssBytes }
+```
+
+### `uptime()`
+Returns OS uptime since boot in seconds.
+```javascript
+const seconds = await window.vyom.os.uptime();
+```
+
+---
+
+## 9. Zero-CORS Native HTTP (`window.vyom.http`)
+
+Executes HTTP/HTTPS requests on the C11 worker pool using each OS's native HTTP stack (`libsoup-3.0`, `WinHTTP`, `NSURLSession`, Android `HttpURLConnection`), bypassing WebView CORS restrictions without blocking the UI thread.
+
+### `request(options)`
+```javascript
+const res = await window.vyom.http.request({
+  url: "https://httpbin.org/post",
+  method: "POST",
+  headers: { "Content-Type": "application/json", "Authorization": "Bearer ..." },
+  body: JSON.stringify({ hello: "vyom" }),
+  timeoutMs: 15000
+});
+// { status: 200, durationMs: 142, headers: { ... }, body: "...", error: null }
+```
+- **Options**:
+  - `url` *(string, required)*: `http://` or `https://` URL.
+  - `method` *(string, optional)*: HTTP verb (defaults to `"GET"`).
+  - `headers` *(object, optional)*: Key-value request headers.
+  - `body` *(string, optional)*: Request body payload.
+  - `timeoutMs` *(number, optional)*: Timeout in ms (`100`–`120000`, defaults to `15000`).
+- **Returns**: `Promise<{ status, durationMs, headers, body, error }>`
 

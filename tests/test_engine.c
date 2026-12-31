@@ -66,6 +66,9 @@ void platform_window_start_resize(const char *e) { (void)e; }
 bool platform_http_request(const char *m, const char *u, const char *h, const char *b, int t, void *out) {
     (void)m; (void)u; (void)h; (void)b; (void)t; (void)out; return false;
 }
+ipc_reply_t* ipc_reply_retain(ipc_reply_t *r) { return r; }
+void ipc_reply_release(ipc_reply_t *r) { (void)r; }
+void platform_dispatch_main(void (*fn)(void *), void *ctx) { if (fn) fn(ctx); }
 int  platform_window_get_monitors(char *out, int max) { (void)out; (void)max; return 0; }
 char* platform_dialog_open_file(const char *t, const char *f) { (void)t; (void)f; return NULL; }
 char* platform_dialog_save_file(const char *t, const char *f, const char *d) { (void)t; (void)f; (void)d; return NULL; }
