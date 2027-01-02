@@ -306,15 +306,36 @@ export function patchManifestXml(axmlBuf, { appId, appName, protocol } = {}) {
   return Buffer.concat([fileHdr, spHeader, newOffsets, styleOffsetsBuf, strData, stylesBuf, rest]);
 }
 
+export function detectApkAbis(entries) {
+  const abis = new Set();
+  for (const e of entries) {
+    const m = /^lib\/([^/]+)\/[^/]+\.so$/i.exec(e.name);
+    if (m) abis.add(m[1]);
+  }
+  return abis.size > 0 ? [...abis] : ["arm64-v8a"];
+}
+
 export function packageAndroidApk({
   templateApkPath, outDir, baseName, distSrc, confBuf, iconPngBuf,
-  appId = null, appName = null, protocol = null, sign = true, keyPath = null, certPath = null,
+  appId = null, appName = null, protocol = null, plugins = [],
+  sign = true, keyPath = null, certPath = null,
 }) {
   const existing = readZipEntries(fs.readFileSync(templateApkPath));
+  const abis = detectApkAbis(existing);
+  const pluginEntries = [];
+  for (const p of plugins) {
+    const targetAbis = p.abi ? [p.abi] : abis;
+    for (const abi of targetAbis) {
+      pluginEntries.push({ zipPath: `lib/${abi}/libvyom_${p.name}.so`, data: p.data });
+    }
+  }
+  const replacePaths = new Set(pluginEntries.map((p) => p.zipPath));
+
   const iconTargets = [];
   let manifestEntry = null;
 
   const filtered = existing.filter((e) => {
+    if (replacePaths.has(e.name)) return false;
     if (e.name === "AndroidManifest.xml") {
       manifestEntry = e;
       return false;
@@ -346,6 +367,9 @@ export function packageAndroidApk({
   }
   if (confBuf && confBuf.length > 0) {
     filtered.push(makeRawEntry("assets/vyom.conf", confBuf, true));
+  }
+  for (const p of pluginEntries) {
+    filtered.push(makeRawEntry(p.zipPath, p.data, false));
   }
   if (iconPngBuf) {
     const targets = iconTargets.length > 0 ? iconTargets : ["res/drawable/ic_launcher.png"];

@@ -257,11 +257,80 @@ function tryResizeDecoded(decoded, rawBuf, px) {
   return encodePng(px, px, resized);
 }
 
+export function parsePluginNames(cfg) 
+{
+  const raw = cfg?.["app.plugins"];
+  if (!raw || typeof raw !== "string") return [];
+  const names = [];
+  for (const part of raw.split(",")) 
+  {
+    const name = part.trim();
+    if (!name) continue;
+    if (name.includes("..") || !/^[A-Za-z0-9_.-]+$/.test(name)) 
+    {
+      throw new Error(`Invalid plugin name '${name}' in app.plugins`);
+    }
+    names.push(name);
+  }
+  return names;
+}
+
+function copyDesktopPlugins(root, destPluginsDir, pluginNames, ext) 
+{
+  if (pluginNames.length === 0) return;
+  fs.mkdirSync(destPluginsDir, { recursive: true });
+  for (const name of pluginNames) 
+  {
+    const fileName = `${name}${ext}`;
+    const srcPath = path.join(root, "plugins", fileName);
+    if (!fs.existsSync(srcPath)) 
+    {
+      throw new Error(`Plugin '${name}' enabled in app.plugins but not found at ${srcPath}`);
+    }
+    const dstPath = path.join(destPluginsDir, fileName);
+    if (path.resolve(srcPath) !== path.resolve(dstPath)) 
+    {
+      fs.copyFileSync(srcPath, dstPath);
+    }
+  }
+}
+
+function loadAndroidPlugins(root, pluginNames, templateApkPath) 
+{
+  if (pluginNames.length === 0) return [];
+  // Detect ABIs present in the template APK if needed; fall back to arm64-v8a
+  let abis = ["arm64-v8a"];
+  try {
+    const buf = fs.readFileSync(templateApkPath);
+    const matches = [...buf.toString("latin1").matchAll(/lib\/([a-zA-Z0-9_-]+)\/[^/]+\.so/g)].map((m) => m[1]);
+    if (matches.length > 0) abis = [...new Set(matches)];
+  } catch {
+    // Use default ABI list
+  }
+  const out = [];
+  for (const name of pluginNames) 
+  {
+    const fileName = `libvyom_${name}.so`;
+    for (const abi of abis) 
+    {
+      const abiPath = path.join(root, "plugins", "android", abi, fileName);
+      const flatPath = path.join(root, "plugins", fileName);
+      const srcPath = fs.existsSync(abiPath) ? abiPath : (fs.existsSync(flatPath) ? flatPath : null);
+      if (!srcPath) {
+        throw new Error(`Android plugin '${name}' enabled in app.plugins but not found at ${abiPath} or ${flatPath}`);
+      }
+      out.push({ name, abi, data: fs.readFileSync(srcPath) });
+    }
+  }
+  return out;
+}
+
 export function packageTarget({ target, root, binPath, outDir, baseName, distSrc, distDir, cfg, confBuf, packedBinBuf, version = "0.1.0", noSign = false, keyPath = null, certPath = null }) 
 {
   const appName = cfg["app.name"] || baseName;
   const appId = cfg["app.id"] || "com.vyom.app";
   const protocol = cfg["app.protocol"] || "";
+  const pluginNames = parsePluginNames(cfg);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vyom-pkg-"));
   try 
@@ -283,6 +352,7 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
       const androidIcon = sizedPngs.get(512) || sizedPngs.get(192)
         || tryResizeDecoded(decodedBase, basePng?.buf, 512)
         || basePng?.buf || null;
+      const androidPlugins = loadAndroidPlugins(root, pluginNames, binPath);
       const { outputPath } = packageAndroidApk({
         templateApkPath: binPath,
         outDir,
@@ -293,6 +363,7 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
         appId,
         appName,
         protocol,
+        plugins: androidPlugins,
         sign: !noSign,
         keyPath,
         certPath,
@@ -313,6 +384,7 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
       fs.writeFileSync(exeOut, packedBinBuf);
       fs.chmodSync(exeOut, 0o755);
       fs.cpSync(distSrc, path.join(macosDir, distDir), { recursive: true });
+      copyDesktopPlugins(root, path.join(macosDir, "plugins"), pluginNames, ".dylib");
 
       const customIcns = findIcon(root, "icns");
       if (customIcns) 
@@ -383,6 +455,12 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
     fs.writeFileSync(output, finalBinBuf);
     fs.chmodSync(output, 0o755);
     fs.cpSync(distSrc, path.join(outDir, distDir), { recursive: true });
+    copyDesktopPlugins(
+      root,
+      path.join(outDir, "plugins"),
+      pluginNames,
+      target.key === "windows" ? ".dll" : ".so"
+    );
 
     if (target.key === "linux") 
     {
@@ -404,14 +482,14 @@ export function packageTarget({ target, root, binPath, outDir, baseName, distSrc
 
       const mime = protocol ? `MimeType=x-scheme-handler/${protocol};\n` : "";
       const desktop = `[Desktop Entry]
-Type=Application
-Name=${appName}
-Exec=${baseName} %u
-Icon=${appId}
-Terminal=false
-StartupWMClass=${appId}
-Categories=Utility;
-${mime}`;
+                      Type=Application
+                      Name=${appName}
+                      Exec=${baseName} %u
+                      Icon=${appId}
+                      Terminal=false
+                      StartupWMClass=${appId}
+                      Categories=Utility;
+                      ${mime}`;
       fs.writeFileSync(path.join(outDir, `${appId}.desktop`), desktop);
     }
 

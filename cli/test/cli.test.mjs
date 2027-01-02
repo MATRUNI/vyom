@@ -10,7 +10,7 @@ import { decodePng, encodePng, resizeRgba, resizePngPureJs } from "../png-resize
 import { parseIco, embedExeIcon } from "../pe-icon.mjs";
 import { loadSigningIdentity, signApkV2 } from "../apk-sign.mjs";
 import { packageAndroidApk, patchManifestXml } from "../apk-zip.mjs";
-import { buildMultiIco, packageTarget } from "../packager.mjs";
+import { buildMultiIco, packageTarget, parsePluginNames } from "../packager.mjs";
 
 const tmpDirs = [];
 const origHome = process.env.HOME;
@@ -459,5 +459,91 @@ describe("packager.mjs", () => {
       distSrc: dist, distDir: "dist", cfg, confBuf, packedBinBuf: null, noSign: false,
     });
     assert.ok(andSig.outputPath.endsWith("demo.apk"));
+  });
+
+  it("bundles app.plugins across linux, windows, macos, and android (4096-aligned stored .so)", () => {
+    assert.deepEqual(parsePluginNames({}), []);
+    assert.deepEqual(parsePluginNames({ "app.plugins": " hello , sqlite , " }), ["hello", "sqlite"]);
+    assert.throws(() => parsePluginNames({ "app.plugins": "../evil" }), /Invalid plugin name/);
+    assert.throws(() => parsePluginNames({ "app.plugins": "a/b" }), /Invalid plugin name/);
+
+    const tmp = makeTmpDir("vyom-plug-pkg-");
+    const root = path.join(tmp, "app");
+    const dist = path.join(root, "dist");
+    const pluginsSrc = path.join(root, "plugins");
+    fs.mkdirSync(dist, { recursive: true });
+    fs.mkdirSync(path.join(pluginsSrc, "android", "arm64-v8a"), { recursive: true });
+    fs.writeFileSync(path.join(dist, "index.html"), "<h1>Hi</h1>");
+
+    fs.writeFileSync(path.join(pluginsSrc, "hello.so"), Buffer.from("LIN_SO"));
+    fs.writeFileSync(path.join(pluginsSrc, "hello.dll"), Buffer.from("WIN_DLL"));
+    fs.writeFileSync(path.join(pluginsSrc, "hello.dylib"), Buffer.from("MAC_DYLIB"));
+    fs.writeFileSync(path.join(pluginsSrc, "android", "arm64-v8a", "libvyom_hello.so"), Buffer.from("AND_SO"));
+
+    const confBuf = Buffer.from("app.name = Demo\napp.plugins = hello\n");
+    const footer = Buffer.alloc(8);
+    footer.writeUInt32LE(confBuf.length, 0);
+    footer.write("VYOM", 4, "ascii");
+
+    const dummyPe = makeMinimalPe64([".text", ".rsrc"]);
+    const peBinPath = path.join(tmp, "win.exe");
+    fs.writeFileSync(peBinPath, dummyPe);
+    const linBinPath = path.join(tmp, "lin");
+    fs.writeFileSync(linBinPath, Buffer.from("ELF"));
+    const tplApkPath = path.join(tmp, "tpl.apk");
+    fs.writeFileSync(
+      tplApkPath,
+      makeMinimalZip([
+        { name: "AndroidManifest.xml", data: Buffer.from("m") },
+        { name: "lib/arm64-v8a/libvyom.so", data: Buffer.from("CORE") },
+      ]).buf
+    );
+
+    const cfg = { "app.name": "Demo", "app.id": "com.demo.app", "app.plugins": "hello" };
+
+    const linOut = path.join(tmp, "out-lin");
+    packageTarget({
+      target: { key: "linux", ext: "" },
+      root, binPath: linBinPath, outDir: linOut, baseName: "demo",
+      distSrc: dist, distDir: "dist", cfg, confBuf,
+      packedBinBuf: Buffer.concat([Buffer.from("ELF"), confBuf, footer]),
+    });
+    assert.equal(fs.readFileSync(path.join(linOut, "plugins", "hello.so"), "utf8"), "LIN_SO");
+
+    const winOut = path.join(tmp, "out-win");
+    packageTarget({
+      target: { key: "windows", ext: ".exe" },
+      root, binPath: peBinPath, outDir: winOut, baseName: "demo",
+      distSrc: dist, distDir: "dist", cfg, confBuf,
+      packedBinBuf: Buffer.concat([dummyPe, confBuf, footer]),
+    });
+    assert.equal(fs.readFileSync(path.join(winOut, "plugins", "hello.dll"), "utf8"), "WIN_DLL");
+
+    const macRes = packageTarget({
+      target: { key: "macos", ext: "" },
+      root, binPath: linBinPath, outDir: path.join(tmp, "out-mac"), baseName: "demo",
+      distSrc: dist, distDir: "dist", cfg, confBuf,
+      packedBinBuf: Buffer.concat([Buffer.from("MACHO"), confBuf, footer]),
+    });
+    assert.equal(fs.readFileSync(path.join(macRes.outputPath, "Contents", "MacOS", "plugins", "hello.dylib"), "utf8"), "MAC_DYLIB");
+
+    const andRes = packageTarget({
+      target: { key: "android", ext: ".apk" },
+      root, binPath: tplApkPath, outDir: path.join(tmp, "out-and"), baseName: "demo",
+      distSrc: dist, distDir: "dist", cfg, confBuf, packedBinBuf: null, noSign: true,
+    });
+    const apkSummary = readZipSummary(fs.readFileSync(andRes.outputPath));
+    const soEntry = apkSummary.items.get("lib/arm64-v8a/libvyom_hello.so");
+    assert.ok(soEntry, "libvyom_hello.so packed in APK");
+    assert.equal(soEntry.method, 0, "Android .so must be stored uncompressed");
+    assert.equal(soEntry.dataStart % 4096, 0, "Android .so must be 4096-byte aligned");
+
+    assert.throws(() => packageTarget({
+      target: { key: "linux", ext: "" },
+      root, binPath: linBinPath, outDir: path.join(tmp, "out-miss"), baseName: "demo",
+      distSrc: dist, distDir: "dist",
+      cfg: { ...cfg, "app.plugins": "missing_plug" }, confBuf,
+      packedBinBuf: Buffer.concat([Buffer.from("ELF"), confBuf, footer]),
+    }), /not found/);
   });
 });
