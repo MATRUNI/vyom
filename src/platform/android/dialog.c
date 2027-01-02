@@ -14,21 +14,16 @@ bool platform_dialog_confirm(const char *title, const char *message)
 
 char* platform_dialog_open_file(const char *title, const char *filter)
 {
-    (void)title;
-    (void)filter;
-    return NULL;
+    return android_call_string_2str("onDialogOpenFile", title, filter);
 }
 
 char* platform_dialog_save_file(const char *title, const char *filter, const char *default_name)
 {
     (void)title;
-    (void)filter;
-    (void)default_name;
-    return NULL;
+    return android_call_string_2str("onDialogSaveFile", filter, default_name);
 }
 
 char* platform_dialog_open_directory(const char *title)
 {
-    (void)title;
-    return NULL;
+    return android_call_string_2str("onDialogOpenDirectory", title, "");
 }

@@ -14,5 +14,6 @@ void    android_call_void_2str(const char *name, const char *a, const char *b);
 bool    android_call_bool(const char *name, const char *sig, ...);
 bool    android_call_bool_2str(const char *name, const char *a, const char *b);
 char*   android_call_string(const char *name, const char *sig, ...);
+char*   android_call_string_2str(const char *name, const char *a, const char *b);
 
 #endif

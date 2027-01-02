@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -51,6 +53,13 @@ public class VyomActivity extends Activity
 
     private WebView webView;
     private String bridgeScript = "";
+
+    private static final int REQ_DIALOG_OPEN_FILE = 9101;
+    private static final int REQ_DIALOG_SAVE_FILE = 9102;
+    private static final int REQ_DIALOG_OPEN_DIR  = 9103;
+    private final Object dialogLock = new Object();
+    private CountDownLatch pendingDialogLatch = null;
+    private String pendingDialogResult = null;
 
     private native String nativeInit(String configPath);
     private native void nativeDestroy();
@@ -348,6 +357,88 @@ public class VyomActivity extends Activity
             .show());
         try { latch.await(); } catch (InterruptedException ignored) {}
         return confirmed[0];
+    }
+
+    private String runDocumentPicker(Intent intent, int reqCode) {
+        synchronized (dialogLock) {
+            pendingDialogResult = null;
+            pendingDialogLatch = new CountDownLatch(1);
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(intent, reqCode);
+                } catch (Exception e) {
+                    if (pendingDialogLatch != null) pendingDialogLatch.countDown();
+                }
+            });
+            try { pendingDialogLatch.await(); } catch (InterruptedException ignored) {}
+            pendingDialogLatch = null;
+            return pendingDialogResult;
+        }
+    }
+
+    public String onDialogOpenFile(String title, String filter) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType((filter != null && filter.contains("/")) ? filter : "*/*");
+        if (title != null && !title.isEmpty()) intent.putExtra(Intent.EXTRA_TITLE, title);
+        return runDocumentPicker(intent, REQ_DIALOG_OPEN_FILE);
+    }
+
+    public String onDialogSaveFile(String filter, String defaultName) {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType((filter != null && filter.contains("/")) ? filter : "*/*");
+        if (defaultName != null && !defaultName.isEmpty()) {
+            intent.putExtra(Intent.EXTRA_TITLE, defaultName);
+        }
+        return runDocumentPicker(intent, REQ_DIALOG_SAVE_FILE);
+    }
+
+    public String onDialogOpenDirectory(String title, String unused) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        return runDocumentPicker(intent, REQ_DIALOG_OPEN_DIR);
+    }
+
+    private String copyDocumentUriToCache(Uri uri) {
+        if (uri == null) return null;
+        String displayName = "picked_file";
+        try (Cursor c = getContentResolver().query(uri, new String[]{ OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String name = c.getString(0);
+                if (name != null && !name.isEmpty()) displayName = name.replaceAll("[^A-Za-z0-9._-]", "_");
+            }
+        } catch (Exception ignored) {}
+        File dir = new File(getCacheDir(), "vyom_picked");
+        if (!dir.exists()) dir.mkdirs();
+        File out = new File(dir, System.currentTimeMillis() + "_" + displayName);
+        try (InputStream is = getContentResolver().openInputStream(uri);
+             FileOutputStream fos = new FileOutputStream(out)) {
+            if (is == null) return null;
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) != -1) fos.write(buf, 0, n);
+            return out.getAbsolutePath();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_DIALOG_OPEN_FILE || requestCode == REQ_DIALOG_SAVE_FILE || requestCode == REQ_DIALOG_OPEN_DIR) {
+            String result = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri uri = data.getData();
+                if (requestCode == REQ_DIALOG_OPEN_FILE) {
+                    result = copyDocumentUriToCache(uri);
+                } else {
+                    result = uri.toString();
+                }
+            }
+            pendingDialogResult = result;
+            if (pendingDialogLatch != null) pendingDialogLatch.countDown();
+        }
     }
     private String copyAssetToCache(String name) 
     {

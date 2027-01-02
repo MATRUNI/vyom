@@ -68,28 +68,45 @@ export default function Playground() {
             >
               Confirm
             </button>
-            {!isAndroid && (
-              <>
-                <button
-                  className="btn"
-                  onClick={async () => {
-                    const p = await window.vyom?.dialog?.openFile?.("Select File", "*");
-                    writeLog("dialog.openFile", p || "cancelled");
-                  }}
-                >
-                  Open File
-                </button>
-                <button
-                  className="btn"
-                  onClick={async () => {
-                    const p = await window.vyom?.dialog?.openDirectory?.("Select Folder");
-                    writeLog("dialog.openDirectory", p || "cancelled");
-                  }}
-                >
-                  Pick Folder
-                </button>
-              </>
-            )}
+            <button
+              className="btn"
+              onClick={async () => {
+                try {
+                  const res = await window.vyom?.dialog?.openFile?.({});
+                  writeLog("dialog.openFile", res);
+                } catch (err) {
+                  writeLog("dialog.openFile ERR", err.message || err);
+                }
+              }}
+            >
+              Open File
+            </button>
+            <button
+              className="btn"
+              onClick={async () => {
+                try {
+                  const res = await window.vyom?.dialog?.saveFile?.({ defaultName: "export.json" });
+                  writeLog("dialog.saveFile", res);
+                } catch (err) {
+                  writeLog("dialog.saveFile ERR", err.message || err);
+                }
+              }}
+            >
+              Save File
+            </button>
+            <button
+              className="btn"
+              onClick={async () => {
+                try {
+                  const res = await window.vyom?.dialog?.openDirectory?.({ title: "Select Folder" });
+                  writeLog("dialog.openDirectory", res);
+                } catch (err) {
+                  writeLog("dialog.openDirectory ERR", err.message || err);
+                }
+              }}
+            >
+              Pick Folder
+            </button>
           </div>
         </div>
 

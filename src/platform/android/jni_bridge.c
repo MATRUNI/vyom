@@ -204,6 +204,42 @@ char* android_call_string(const char *name, const char *sig, ...)
     return out;
 }
 
+char* android_call_string_2str(const char *name, const char *a, const char *b)
+{
+    if (!g_activity) return NULL;
+    bool attached = false;
+    JNIEnv *env = android_get_env(&attached);
+    if (!env) return NULL;
+
+    char *out = NULL;
+    jclass cls = (*env)->GetObjectClass(env, g_activity);
+    jmethodID mid = cls ? (*env)->GetMethodID(env, cls, name, "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;") : NULL;
+    if (mid)
+    {
+        jstring ja = (*env)->NewStringUTF(env, a ? a : "");
+        jstring jb = (*env)->NewStringUTF(env, b ? b : "");
+        if (ja && jb)
+        {
+            jstring jstr = (jstring)(*env)->CallObjectMethod(env, g_activity, mid, ja, jb);
+            if (jstr)
+            {
+                const char *utf8 = (*env)->GetStringUTFChars(env, jstr, NULL);
+                if (utf8)
+                {
+                    out = strdup(utf8);
+                    (*env)->ReleaseStringUTFChars(env, jstr, utf8);
+                }
+                (*env)->DeleteLocalRef(env, jstr);
+            }
+        }
+        if (ja) (*env)->DeleteLocalRef(env, ja);
+        if (jb) (*env)->DeleteLocalRef(env, jb);
+    }
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    android_detach_env(attached);
+    return out;
+}
+
 static void append_json_str(char *dst, size_t cap, size_t *pos, const char *s)
 {
     if (*pos >= cap) return;
