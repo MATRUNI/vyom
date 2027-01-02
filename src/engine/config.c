@@ -51,6 +51,7 @@
 #define HASH_CFG_PERM_PROCESS_ALLOW             0x72423fd3u // wyhash32("permissions.process.allow")
 #define HASH_CFG_APP_SINGLE_INSTANCE 0x86d1c6b3u // wyhash32("app.single_instance")
 #define HASH_CFG_APP_PROTOCOL        0xd78edda8u // wyhash32("app.protocol")
+#define HASH_CFG_APP_PLUGINS         0xa4c03e4du // wyhash32("app.plugins")
 
 static int copy_str(char *dst, size_t cap, const char *src)
 {
@@ -360,6 +361,13 @@ void make_changes(char *key, char *val, app_config_t *config)
                 copy_str(protocol, sizeof(protocol), val);
                 config->protocol = protocol;
             }
+            break;
+        }
+        case HASH_CFG_APP_PLUGINS:
+        {
+            static char plugins[1024];
+            if (copy_str(plugins, sizeof(plugins), val) == 0)
+                config->plugins = plugins;
             break;
         }
         default:

@@ -184,7 +184,7 @@ after(() => {
 describe("config-schema.mjs", () => {
   it("generates starter and full templates and validates all key types", () => {
     const keys = Object.keys(CONFIG_SCHEMA);
-    assert.equal(keys.length, 40);
+    assert.equal(keys.length, 41);
 
     const starter = generateConfTemplate({ appName: "TestApp", appId: "com.test.app", full: false });
     assert.ok(starter.includes("app.name = TestApp"));

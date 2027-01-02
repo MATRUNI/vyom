@@ -7,6 +7,7 @@ export const CONFIG_SCHEMA = {
   "app.dist_dir":        { section: "Application", type: "string", default: "./dist",        core: true,  desc: "Built frontend directory" },
   "app.single_instance": { section: "Application", type: "bool",   default: "true",          core: true,  desc: "Prevent duplicate app windows (focus existing instead)" },
   "app.protocol":        { section: "Application", type: "string", default: "",              core: false, desc: "Custom deep-link URL scheme (e.g. myapp for myapp://)" },
+  "app.plugins":         { section: "Application", type: "string", default: "",              core: false, desc: "Comma-separated native plugin names in plugins/" },
 
   // --- Window ---
   "window.title":         { section: "Window", type: "string", default: "Vyom",  core: true,  desc: "Window title bar text" },

@@ -343,6 +343,33 @@ TEST(test_scope_permissions) {
     scope_shutdown();
 }
 
+#include "vyom_plugin.h"
+static void test_plugin_loader(void) {
+    assert(!plugin_load_path("/tmp/nonexistent_vyom_plugin_xyz.so"));
+#if !defined(_WIN32)
+    FILE *fp = fopen("/tmp/vyom_test_plugin.c", "w");
+    assert(fp != NULL);
+    fprintf(fp,
+        "#include \"vyom_plugin.h\"\n"
+        "static void ping_handler(const char *a, ipc_reply_t *r) { (void)a; (void)r; }\n"
+        "bool vyom_plugin_init(const vyom_host_api_t *host) {\n"
+        "  if (!host || host->api_version != VYOM_PLUGIN_API_VERSION) return false;\n"
+        "  host->bind_command(\"plugin:ping\", ping_handler);\n"
+        "  return true;\n"
+        "}\n");
+    fclose(fp);
+    int rc = system("gcc -shared -fPIC -Iinclude /tmp/vyom_test_plugin.c -o /tmp/vyom_test_plugin.so");
+    if (rc == 0) {
+        assert(plugin_load_path("/tmp/vyom_test_plugin.so"));
+        assert(lookup_command("plugin:ping") != NULL);
+        plugin_shutdown();
+    }
+    remove("/tmp/vyom_test_plugin.c");
+    remove("/tmp/vyom_test_plugin.so");
+#endif
+    worker_shutdown();
+}
+
 int main(void) {
     printf("=== Vyom C11 Engine Unit Tests ===\n");
     RUN(test_registry_commands);
@@ -352,6 +379,7 @@ int main(void) {
     RUN(test_crypto_aead);
     RUN(test_vault_roundtrip);
     RUN(test_scope_permissions);
+    RUN(test_plugin_loader);
     printf("=== ALL TESTS PASSED (0 Leaks / 0 UB) ===\n");
     return 0;
 }

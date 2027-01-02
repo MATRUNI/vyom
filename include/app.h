@@ -72,6 +72,7 @@ typedef struct {
     const char *app_id;
     bool        single_instance;
     const char *protocol;
+    const char *plugins;
 
 } app_config_t;
 
