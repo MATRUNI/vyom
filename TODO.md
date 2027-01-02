@@ -213,3 +213,12 @@ This document tracks all completed milestones and outlines the comprehensive roa
 3. **No External Shared Libraries**: Keep Windows builds linking strictly against core system DLLs (`user32`, `gdi32`, `ole32`, `comdlg32`, `shlwapi`).
 4. **UTF-8 Everywhere Internal**: Convert to/from UTF-16 (`wchar_t`) strictly at Win32 API boundaries; keep all C engine logic pure UTF-8.
 5. **No Node.js / Python Dependency in Production**: Pre-compile all web bundles into `dist/` so end-users and C build tools only require `make` and `gcc`.
+
+---
+
+## 🌱 To-Might-Do / Future Ideas
+
+- [ ] **Microkernel Core (<100 KB) via First-Party Plugins**:
+  - Keep a tiny core runtime (`window`, `ipc`, `config`, `scope`, `worker`, `plugin`, `native_path`, `clipboard`, `dialog`) for thin web-wrapper apps (~70–90 KB), and split heavy non-UI modules (`crypto` + `vault`, `http`, `fs` + `process`) into optional first-party plugins (`app.plugins`) alongside `sqlite` / `sankram`.
+  - Also add `-flto -fdata-sections -fno-unwind-tables` + `strip -s -R .comment -R .note*` and `bridge.js` minification in `Makefile` `release` to shave ~68+ KB off Linux binaries.
+
